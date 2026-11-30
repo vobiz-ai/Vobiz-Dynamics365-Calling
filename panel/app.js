@@ -26,6 +26,14 @@ let CREATE_CONTACTS = true;
 
 /** Microsoft.CIFramework, once loaded from the org that frames this page. */
 let cif = null;
+/**
+ * True in the multisession app (Copilot Service workspace), whose CIF 2.0
+ * library has session and notification methods: an incoming call is then
+ * announced with Dynamics' own toast and, once answered, opens a session (a
+ * tab) with the caller's record. Sales Hub and Customer Service Hub (CIF 1.0)
+ * get the panel's own banner and a plain record pop.
+ */
+let cifV2 = false;
 /** What CIF's getEnvironment said: org, app, user. */
 let dynamics = null;
 /** The Dynamics user this panel belongs to: { id, name }. */
@@ -161,6 +169,8 @@ async function init() {
     setStatus(`Could not load Microsoft's phone-slot library from ${org}: ${err.message}`);
     return;
   }
+  cifV2 = typeof cif.createSession === "function" && typeof cif.notifyEvent === "function";
+  console.info(`[Vobiz] Channel Integration Framework ${cifV2 ? "2.0 (multisession)" : "1.0"} from ${org}`);
 
   agent = await whoAmI();
   if (!agent) {
@@ -954,6 +964,7 @@ function onIncomingSession(sess) {
   // Not awaited: the banner and ringtone must not wait on a permission prompt.
   warmUpMic();
   if (call.number) lookUpCaller(call);
+  if (cifV2) raiseIncomingToast(call);
   // Which call this is, when the INVITE did not say: asked of the backend once.
   call.refReady = ref ? Promise.resolve(ref) : learnInboundCall(call);
 
@@ -961,7 +972,7 @@ function onIncomingSession(sess) {
     call.connectedAt = Date.now();
     setStatus("On a call");
     startCallTimer(call);
-    if (call.contact) openContact(call.contact);
+    popForCall(call);
     // Taken: the other panels learn so from the backend, and the caller's call
     // is recorded if this agent asked for it.
     call.answeredReport = call.refReady.then(r => (r ? reportAnswered(call, r) : null));
@@ -972,6 +983,7 @@ function onIncomingSession(sess) {
     incomingPending = false;
     stopRingtone();
     show("incoming", false);
+    dismissToast(call);
     const text = call.declined ? "Declined"
       : call.answerError ? `Could not answer — ${call.answerError}`
         : e && e.cause === "Canceled" ? "The call ended before it was answered here."
@@ -1081,6 +1093,7 @@ function acceptCall() {
   incomingPending = false;
   stopRingtone();
   show("incoming", false);
+  dismissToast(call);
   setCallLine(`Connecting to ${call.number || "the caller"}…`);
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -1121,6 +1134,7 @@ function declineCall() {
   if (!call || call.direction !== "inbound" || !call.session || call.connectedAt || call.answering || call.declined) return;
   call.declined = true;
   incomingPending = false;
+  dismissToast(call);
   try {
     call.session.terminate({ status_code: 486, reason_phrase: "Busy Here" });
   } catch (err) {
@@ -2003,6 +2017,112 @@ function openContact(contact) {
   if (!contact || !contact.id || !cif) return;
   cif.openForm(JSON.stringify({ entityName: contact.type, entityId: contact.id }))
     .catch(err => console.debug("[Vobiz] Dynamics declined to open the record:", crmSays(err)));
+}
+
+/* ------------------------------------------------------------------ *
+ * Copilot Service workspace (CIF 2.0)
+ *
+ * The multisession app announces a call with its own toast (notifyEvent on a
+ * notification template) and works in sessions: tabs, one per customer, built
+ * from a session template whose anchor tab shows the caller's record. The
+ * templates ship with the Vobiz solution, under these unique names; an admin
+ * who renames them breaks nothing but the pop, which falls back to a plain
+ * record pop, and the toast, which falls back to the panel's banner.
+ *
+ * The panel's own banner stays up as well: the agent may answer from either,
+ * and each dismisses the other. Nothing here applies in Sales Hub or Customer
+ * Service Hub, which have no sessions.
+ * ------------------------------------------------------------------ */
+
+const V2_TEMPLATES = {
+  notification: "vobiz_incoming_call",
+  session: "vobiz_call_session",
+  sessionUnknown: "vobiz_call_session_unknown",
+};
+/** How long the toast waits for the caller lookup, so it can show a name rather than a bare number. */
+const TOAST_LOOKUP_WAIT_MS = 1500;
+
+/** What the templates' slugs are filled with: {callerName}, {number}, {entityName}, {entityId}, {recordTitle}. */
+function templateParameters(call) {
+  const contact = call.contact || {};
+  return {
+    callerName: contact.name || call.number || "Unknown caller",
+    number: call.number || "withheld",
+    entityName: contact.type || "",
+    entityId: contact.id || "",
+    recordTitle: contact.name || call.number || "Caller",
+  };
+}
+
+/** The answer to notifyEvent, as the docs show it ({"value": {...}}) or as the sample reads it (flat). */
+function toastAction(result) {
+  let v = result;
+  if (typeof v === "string") { try { v = JSON.parse(v); } catch { v = {}; } }
+  if (v && v.value && typeof v.value === "object") v = v.value;
+  return String((v && v.actionName) || "");
+}
+
+/**
+ * Dynamics' incoming-call toast. Raised once the caller lookup has had a
+ * moment, so it can carry the name. Accept answers the call; Decline declines
+ * it; a timeout leaves it ringing in the panel until the ring time runs out. A
+ * toast still showing when the call ends is cancelled.
+ */
+function raiseIncomingToast(call) {
+  if (!cifV2 || call.toast) return;
+  const cancellationToken = `vobiz-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  call.toast = { cancellationToken, shown: false, done: false };
+  const lookup = call.number ? Promise.resolve(call.contact || findContact(call.number)).catch(() => null) : Promise.resolve(null);
+  Promise.race([lookup, pause(TOAST_LOOKUP_WAIT_MS)]).then(contact => {
+    if (contact && !call.contact) call.contact = contact;
+    if (call.toast.done || !incomingPending || activeCall !== call) return;
+    call.toast.shown = true;
+    const input = { templateName: V2_TEMPLATES.notification, templateParameters: templateParameters(call), cancellationToken };
+    return cif.notifyEvent(JSON.stringify(input)).then(result => {
+      if (call.toast.done || activeCall !== call) return;
+      const action = toastAction(result);
+      console.info(`[Vobiz] Dynamics toast: ${action || "no action"}`);
+      if (action === "Accept" && incomingPending) acceptCall();
+      else if (action === "Reject" && incomingPending) declineCall();
+      // Timeout, or a queue refusal: the panel's banner is still ringing.
+    });
+  }).catch(err => {
+    console.warn("[Vobiz] Dynamics could not show the incoming-call toast:", crmSays(err));
+  });
+}
+
+/** Take the toast down: the call was answered, declined or withdrawn. */
+function dismissToast(call) {
+  const toast = call && call.toast;
+  if (!toast || toast.done) return;
+  toast.done = true;
+  if (!toast.shown || typeof cif.cancelEvent !== "function") return;
+  try {
+    const r = cif.cancelEvent(toast.cancellationToken);
+    if (r && typeof r.catch === "function") r.catch(() => { /* already gone */ });
+  } catch { /* already gone */ }
+}
+
+/**
+ * Where the agent lands when a call connects. Multisession: a session built
+ * from the Vobiz template, anchored on the caller's record (or on search when
+ * no record matched), which Dynamics opens as a tab. Otherwise, or when no
+ * session can be created (ten is the limit), the record itself.
+ */
+function popForCall(call) {
+  if (!cifV2) { if (call.contact) openContact(call.contact); return; }
+  const templateName = call.contact ? V2_TEMPLATES.session : V2_TEMPLATES.sessionUnknown;
+  const input = { templateName, templateParameters: templateParameters(call) };
+  cif.canCreateSession().then(ok => {
+    if (ok !== true && ok !== "true") throw new Error("no more sessions can be opened");
+    return cif.createSession(JSON.stringify(input));
+  }).then(sessionId => {
+    call.sessionId = String(sessionId || "").replace(/"/g, "");
+    console.info(`[Vobiz] opened session ${call.sessionId} for the call`);
+  }).catch(err => {
+    console.warn("[Vobiz] could not open a session for the call, opening the record instead:", crmSays(err));
+    if (call.contact) openContact(call.contact);
+  });
 }
 
 /**
