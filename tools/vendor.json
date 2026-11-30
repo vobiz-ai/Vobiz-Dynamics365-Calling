@@ -1,0 +1,9 @@
+{
+  "jssip": {
+    "version": "3.10.1",
+    "file": "panel/jssip.min.js",
+    "sha256": "d3950b027ecb7fb565aa056539047aa60b2f61e26177927ba2ef58618594aa70",
+    "source": "npm jssip@3.10.1 (registry integrity sha512-V82JW6fZF02VInHMKgTO9oEXbkZwqezGj9SNaQPh+btriC16FfSPsRBnD+i9IhU9C86JA9le6Z8AZirYnbKi2g==); the same build Vobiz Calling for Freshsales ships",
+    "build": "echo \"module.exports = require('jssip');\" > entry.js && npx esbuild entry.js --bundle --minify --format=iife --global-name=JsSIP --outfile=panel/jssip.min.js"
+  }
+}

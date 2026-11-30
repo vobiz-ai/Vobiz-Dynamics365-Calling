@@ -1,0 +1,85 @@
+// @vitest-environment node
+/**
+ * The panel's files, as the backend serves them: the pages, their scripts and
+ * styles, the framing header Dynamics needs, and that nothing outside panel/
+ * can be fetched.
+ */
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import http from "node:http";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const backend = require("../backend/server.js");
+
+let server, base;
+
+beforeAll(async () => {
+  backend.setLoggers(() => {}, () => {});
+  server = backend.createServer(backend.config({ PUBLIC_BASE_URL: "https://calling.test/dynamics", PORT: "0" }));
+  base = await new Promise(r => server.listen(0, "127.0.0.1", () => r(`http://127.0.0.1:${server.address().port}`)));
+});
+afterAll(() => new Promise(r => server.close(r)));
+
+const get = (p, method = "GET") => new Promise((resolve, reject) => {
+  const req = http.request(base + p, { method }, res => {
+    let body = "";
+    res.on("data", c => { body += c; });
+    res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body }));
+  });
+  req.on("error", reject);
+  req.end();
+});
+
+describe("the panel's files", () => {
+  it("serves the softphone page at / with the Dynamics framing header and no X-Frame-Options", async () => {
+    for (const p of ["/", "/index.html"]) {
+      const r = await get(p);
+      expect(r.status, p).toBe(200);
+      expect(r.headers["content-type"]).toMatch(/^text\/html/);
+      expect(r.body).toMatch(/Calling for Dynamics 365/);
+      expect(r.body).toMatch(/static\/app\.js/);
+      expect(r.headers["content-security-policy"]).toBe("frame-ancestors 'self' https://*.dynamics.com");
+      expect(r.headers["x-frame-options"]).toBeUndefined();
+      expect(r.headers["x-content-type-options"]).toBe("nosniff");
+      expect(r.headers["cache-control"]).toBe("no-store");
+    }
+  });
+
+  it("serves the slot-check page at /slot-check", async () => {
+    const r = await get("/slot-check");
+    expect(r.status).toBe(200);
+    expect(r.body).toMatch(/Vobiz slot check/);
+    expect(r.headers["content-security-policy"]).toMatch(/frame-ancestors/);
+  });
+
+  it("serves the scripts and styles under /static/ with their types, briefly cacheable", async () => {
+    for (const [name, type, mark] of [
+      ["app.js", /^text\/javascript/, /Vobiz Calling for Microsoft Dynamics 365/],
+      ["cif-host.js", /^text\/javascript/, /VobizCifHost/],
+      ["slot-check.js", /^text\/javascript/, /onclicktoact/],
+      ["jssip.min.js", /^text\/javascript/, /version:"3\.10\.1"/],
+      ["style.css", /^text\/css/, /status-badge/],
+    ]) {
+      const r = await get("/static/" + name);
+      expect(r.status, name).toBe(200);
+      expect(r.headers["content-type"], name).toMatch(type);
+      expect(r.body, name).toMatch(mark);
+      expect(r.headers["cache-control"], name).toBe("public, max-age=300");
+    }
+  });
+
+  it("lets FRAME_ANCESTORS be set", async () => {
+    const srv = backend.createServer(backend.config({ PUBLIC_BASE_URL: "https://calling.test", FRAME_ANCESTORS: "'self' https://*.dynamics.com https://*.crm.dynamics.cn" }));
+    const b = await new Promise(r => srv.listen(0, "127.0.0.1", () => r(`http://127.0.0.1:${srv.address().port}`)));
+    const r = await new Promise(resolve => http.get(b + "/", res => { res.resume(); resolve(res); }));
+    expect(r.headers["content-security-policy"]).toBe("frame-ancestors 'self' https://*.dynamics.com https://*.crm.dynamics.cn");
+    await new Promise(r => srv.close(r));
+  });
+
+  it("answers 404 for anything outside panel/, and for the HEAD of nothing", async () => {
+    for (const p of ["/static/../package.json", "/static/..%2Fpackage.json", "/static/nope.js", "/static/", "/backend/server.js", "/package.json", "/static/../../.env"]) {
+      expect((await get(p)).status, p).toBe(404);
+    }
+    expect((await get("/", "HEAD")).status).toBe(200);
+  });
+});

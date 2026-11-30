@@ -5,29 +5,52 @@ workspace): click-to-call, incoming-call screen pop and automatic call logging, 
 Channel Integration Framework (CIF). Vobiz hosts the panel at one address for every customer; the
 customer installs a small Dataverse solution that points Dynamics at it.
 
-**Status: Stage 1, the slot check.** The page at `/` proves, from inside a customer's Dynamics, that a
-Vobiz-hosted page can be framed, can load CIF from the org, receives click-to-call, and can use the
-microphone (or a pop-up window if the frame cannot). Nothing dials yet.
+**Status: Stage 2, the softphone (CIF 1.0: Sales Hub, Customer Service Hub).** The panel at `/` signs an
+agent in to Vobiz, registers over SIP, dials on click-to-call or from its own dial box, rings on incoming
+calls, pops the matching record, and logs every call to Dynamics as a Phone Call activity through CIF,
+under the agent's own identity. `/slot-check` is the Stage-1 diagnostic page and stays available.
+Copilot Service workspace (CIF 2.0) comes next.
 
 ## Run it
 
 ```
-cp .env.example .env     # deployment settings only; never Vobiz credentials
-npm start                # http://127.0.0.1:8111/
-npm test                 # node --test, no packages needed
+cp .env.example backend/.env   # deployment settings only; never Vobiz credentials
+npm start                      # http://127.0.0.1:8111/ (PUBLIC_BASE_URL must be the public https address)
+npm install && npm test        # vitest: 165 tests against a fake Vobiz API; production has no dependencies
 ```
 
-Routes: `GET /health`, `GET /` (the panel), `GET /static/<file>`. Behind Caddy the app sits under
-`/dynamics/`, and Caddy strips that prefix (`handle_path`), so the panel references its files with
-relative paths.
+The backend reads its settings from the environment (or `backend/.env` when present). On the Vobiz
+server they come from the systemd settings file. Behind Caddy the app sits under `/dynamics/`, and Caddy
+strips that prefix (`handle_path`), so the panel reaches its backend and files with relative paths.
 
-## Dynamics side (test org)
+Routes: the panel (`GET /`, `/slot-check`, `/static/<file>`), its API (`/login`, `/login-sip`, `/logout`,
+`/sip-token`, `/select-number`, `/setup-inbound`, `/calls`, `/call-state`, `/inbound-call`,
+`/inbound-call/answered`, `/inbound-call/outcome`), Vobiz's webhooks (`/answer`, `/inbound-answer`,
+`/outbound-join`, `/outbound-hangup`, `/conf-event`, `/dial-event`, `/dial-status`, `/record-event`,
+`/recording`, `/outbound-wait`) and `GET /health`.
 
-CIF 1.0 provider record: Channel URL `https://integrations.vobiz.ai/dynamics/`, Enable Outbound
-Communication Yes, API Version 1.0, app Sales Hub. The page finds the org from the framing page's
-origin (or `?base=https://<org>.crm8.dynamics.com`) and loads `webresources/Widget/msdyn_ciLibrary.js`
-from it. Only `https://*.dynamics.com` origins are accepted, because that origin decides which host the
-page loads a script from.
+## How it works
+
+- **Backend:** Vobiz Calling for Freshsales' calling backend with the Freshworks parts replaced. The
+  browser is the A leg; the backend hands out one SIP identity and a short-lived access token per
+  sign-in, keeps the account's Auth Token in memory only, carries out only calls a signed-in panel asked
+  for, rings every signed-in panel on an inbound call, and hands missed calls to one panel to log.
+- **Panel:** the same softphone, with Dynamics in place of Freshsales. `panel/cif-host.js` finds the org
+  that frames the page and loads Microsoft's CIF library from it. `getEnvironment` names the agent
+  (`d365-<org>-<user>`); `onclicktoact` dials and carries the record the number was clicked on;
+  `searchAndOpenRecords` looks a caller up across contacts, accounts and leads; `openForm` pops the
+  record; `createRecord`/`updateRecord` write the completed Phone Call activity. Admin settings travel in
+  the provider record's Custom Parameters as JSON: `defaultCountryCode`, `createContacts`, `registrarUrl`.
+
+## Dynamics side
+
+CIF 1.0 provider record (Channel Integration Framework app → New): Channel URL
+`https://integrations.vobiz.ai/dynamics/`, Enable Outbound Communication Yes, API Version 1.0, the apps
+it should show in (Sales Hub, Customer Service Hub), the roles that may see it. The page finds the org
+from the framing page's origin (or `?base=https://<org>.crm8.dynamics.com`) and loads
+`webresources/Widget/msdyn_ciLibrary.js` from it. Only `https://*.dynamics.com` origins are accepted,
+because that origin decides which host the page loads a script from. Agents need a licence, a role that
+can read `msdyn_ciprovider`, and the right to create Phone Call activities.
 
 ## Security headers
 
