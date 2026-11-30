@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vobiz slot check</title>
+<style>
+  body { font-family: "Segoe UI", Arial, sans-serif; margin: 0; padding: 12px; background: #fff; color: #222; font-size: 14px; }
+  h1 { font-size: 16px; margin: 0 0 8px; }
+  .box { padding: 8px 10px; border-radius: 6px; margin-bottom: 8px; border: 1px solid #ddd; }
+  .wait { background: #fff4ce; } .ok { background: #dff6dd; } .bad { background: #fde7e9; }
+  .box b.big { font-size: 20px; display: block; }
+  button { font: inherit; padding: 6px 10px; margin: 0 6px 6px 0; cursor: pointer; }
+  #report { width: 100%; box-sizing: border-box; height: 180px; font: 11px/1.4 Consolas, monospace; }
+  small { color: #555; }
+</style>
+</head>
+<body>
+<h1>Vobiz slot check</h1>
+<div id="cif" class="box wait">Looking for Dynamics…</div>
+<div id="last" class="box">No click-to-call yet. Open a Contact and click its phone number.</div>
+<div id="mic" class="box">Microphone: not tested yet.</div>
+<div>
+  <button id="btnMic">Test microphone</button>
+  <button id="btnPopup">Test pop-up window</button>
+  <button id="btnWss">Test Vobiz connection</button>
+  <button id="btnCopy">Copy report</button>
+</div>
+<p><small>Press the three test buttons, then "Copy report" and paste the text to the Vobiz team.</small></p>
+<textarea id="report" readonly spellcheck="false"></textarea>
+<script src="static/cif-host.js"></script>
+<script src="static/slot-check.js"></script>
+</body>
+</html>
