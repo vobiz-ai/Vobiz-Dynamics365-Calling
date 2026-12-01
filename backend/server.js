@@ -47,7 +47,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
-const VERSION = "0.2.1";
+const VERSION = "0.2.2";
 
 /* ------------------------------------------------------------------ *
  * Configuration
@@ -1997,7 +1997,7 @@ function handleRecordingCallback(cfg, req, res, url, raw) {
  * ------------------------------------------------------------------ */
 
 const PANEL_ROUTES = new Set([
-  "/login", "/login-sip", "/logout", "/sip-token", "/select-number", "/setup-inbound", "/calls", "/call-state",
+  "/panel-report", "/login", "/login-sip", "/logout", "/sip-token", "/select-number", "/setup-inbound", "/calls", "/call-state",
   "/inbound-call", "/inbound-call/answered", "/inbound-call/outcome",
 ]);
 
@@ -2021,6 +2021,26 @@ const PANEL_TYPES = {
   ".png": "image/png",
   ".ico": "image/x-icon",
 };
+
+/**
+ * The panel's start-up report: a short stage name and detail, written to the
+ * log, so what happened inside the Dynamics frame (which library version, did
+ * a session open, which error) can be read on the server. No identity is
+ * needed, as it is sent before sign-in; the origin check above keeps it to the
+ * panel's own pages, and a cap keeps a looping page from flooding the log.
+ */
+const REPORT_STAGE = /^[a-z0-9-]{1,40}$/;
+const REPORT_CAP_PER_MINUTE = 120;
+function handlePanelReport(res, body) {
+  const stage = String(body.stage || "");
+  const detail = String(body.detail || "").replace(/[\r\n\t]+/g, " ").slice(0, 300);
+  if (!REPORT_STAGE.test(stage)) return sendJson(res, 400, { error: "stage must be a short slug." });
+  const minute = Math.floor(Date.now() / 60_000);
+  if (state.reportMinute !== minute) { state.reportMinute = minute; state.reportCount = 0; }
+  if (++state.reportCount <= REPORT_CAP_PER_MINUTE) log(`panel ${stage}: ${detail || "(no detail)"}`);
+  res.writeHead(204);
+  res.end();
+}
 
 function sendPanelFile(cfg, res, relative) {
   const file = path.resolve(PANEL_DIR, relative);
@@ -2086,6 +2106,7 @@ function createServer(cfg = config()) {
           try { body = JSON.parse(raw || "{}") || {}; } catch { return sendJson(res, 400, { error: "That is not JSON." }); }
           if (typeof body !== "object" || Array.isArray(body)) body = {};
         }
+        if (p === "/panel-report" && m === "POST") return handlePanelReport(res, body);
         if (p === "/login" && m === "POST") return await handleLogin(cfg, req, res, body);
         if (p === "/login-sip" && m === "POST") return handleLoginSip(cfg, req, res, body);
 

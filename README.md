@@ -17,7 +17,7 @@ workspace it also raises Dynamics' own incoming-call toast and opens a session (
 ```
 cp .env.example backend/.env   # deployment settings only; never Vobiz credentials
 npm start                      # http://127.0.0.1:8111/ (PUBLIC_BASE_URL must be the public https address)
-npm install && npm test        # vitest: 170+ tests against a fake Vobiz API; production has no dependencies
+npm install && npm test        # vitest: 174 tests against a fake Vobiz API; production has no dependencies
 ```
 
 The backend reads its settings from the environment (or `backend/.env` when present). On the Vobiz
@@ -26,7 +26,7 @@ strips that prefix (`handle_path`), so the panel reaches its backend and files w
 
 Routes: the panel (`GET /`, `/slot-check`, `/static/<file>`), its API (`/login`, `/login-sip`, `/logout`,
 `/sip-token`, `/select-number`, `/setup-inbound`, `/calls`, `/call-state`, `/inbound-call`,
-`/inbound-call/answered`, `/inbound-call/outcome`), Vobiz's webhooks (`/answer`, `/inbound-answer`,
+`/inbound-call/answered`, `/inbound-call/outcome`, and `/panel-report`, the panel's start-up report, written to the log), Vobiz's webhooks (`/answer`, `/inbound-answer`,
 `/outbound-join`, `/outbound-hangup`, `/conf-event`, `/dial-event`, `/dial-status`, `/record-event`,
 `/recording`, `/outbound-wait`) and `GET /health`.
 

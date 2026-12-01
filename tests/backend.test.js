@@ -2003,3 +2003,19 @@ describe("panel page loads are visible in the log", () => {
     expect(logs.join("\n")).toMatch(/panel page index\.html served to a frame from https:\/\/vobiztest\.crm8\.dynamics\.com/);
   });
 });
+
+describe("panel start-up reports", () => {
+  it("writes a report from the panel's own origin to the log", async () => {
+    const r = await api("/panel-report", { method: "POST", body: { stage: "home-session-error", detail: "Session template not found\nsecond line" } });
+    expect(r.status).toBe(204);
+    expect(logs.join("\n")).toMatch(/panel home-session-error: Session template not found second line/);
+  });
+  it("refuses a report from another origin", async () => {
+    const r = await api("/panel-report", { method: "POST", origin: "https://evil.example", body: { stage: "start", detail: "x" } });
+    expect(r.status).toBe(403);
+  });
+  it("refuses a stage that is not a short slug, and needs no sign-in", async () => {
+    const r = await api("/panel-report", { method: "POST", body: { stage: "Not A Slug!", detail: "x" } });
+    expect(r.status).toBe(400);
+  });
+});

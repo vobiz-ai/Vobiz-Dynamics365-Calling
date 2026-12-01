@@ -154,10 +154,37 @@ async function api(name, { context = {}, body, token = session && session.token 
 
 const PLAIN_TOKEN = /^[A-Za-z0-9._~-]{1,512}$/;
 
+/**
+ * A line for the backend's log about this page's start-up (stage, short
+ * detail), so a load that goes wrong inside Dynamics can be read on the server.
+ * Nothing secret goes in it; a failure to send is ignored.
+ */
+function report(stage, detail) {
+  try {
+    fetch(`${BACKEND}/panel-report`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ stage, detail: String(detail == null ? "" : detail).slice(0, 300) }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch { /* nothing to do */ }
+}
+
 async function init() {
+  try {
+    await initInsideDynamics();
+  } catch (err) {
+    report("init-error", err && err.message);
+    setStatus(`The panel could not start: ${err && err.message}`);
+  }
+}
+
+async function initInsideDynamics() {
   // The org that frames this page, and Microsoft's library from it. Outside
   // Dynamics there is nothing to attach to.
   const org = VobizCifHost.detectOrg();
+  const ancestors = location.ancestorOrigins ? location.ancestorOrigins.length : "n/a";
+  report("start", `org=${org || "none"} ancestors=${ancestors} referrer=${document.referrer ? new URL(document.referrer).origin : "none"}`);
   if (!org) {
     setStatus("Open this panel inside Dynamics 365 — it works in the phone slot of Sales Hub and Customer Service Hub.");
     setLoginStatus("Not inside Dynamics 365.");
@@ -166,13 +193,16 @@ async function init() {
   try {
     cif = await VobizCifHost.load(org);
   } catch (err) {
+    report("library-error", err.message);
     setStatus(`Could not load Microsoft's phone-slot library from ${org}: ${err.message}`);
     return;
   }
   cifV2 = typeof cif.createSession === "function" && typeof cif.notifyEvent === "function";
   console.info(`[Vobiz] Channel Integration Framework ${cifV2 ? "2.0 (multisession)" : "1.0"} from ${org}`);
+  report("library", `${cifV2 ? "2.0" : "1.0"} createSession=${typeof cif.createSession} notifyEvent=${typeof cif.notifyEvent} setMode=${typeof cif.setMode}`);
 
   agent = await whoAmI();
+  report("agent", agent ? "known" : "unknown");
   if (!agent) {
     setStatus("Could not tell which Dynamics 365 user you are — reload Dynamics and try again.");
     return;
@@ -1696,7 +1726,7 @@ function startSipUA(line, displayName) {
     // No space in the User-Agent, deliberately: Vobiz stores it and later
     // interpolates it into a gateway URI, where JsSIP's default "JsSIP 3.10.1"
     // breaks the URI and the INVITE is dropped.
-    user_agent: "VobizDynamics365Calling/0.2.1",
+    user_agent: "VobizDynamics365Calling/0.2.2",
     // Vobiz's media server rejects JsSIP's default session-timer proposal with
     // "422 Session Interval Too Small", which surfaces as the opaque cause "SIP
     // Failure Code" and writes no CDR. Vobiz's own SDK sets this same flag.
@@ -2096,6 +2126,7 @@ function raiseIncomingToast(call) {
     });
   }).catch(err => {
     console.warn("[Vobiz] Dynamics could not show the incoming-call toast:", crmSays(err));
+    report("toast-error", crmSays(err));
   });
 }
 
@@ -2129,6 +2160,7 @@ function popForCall(call) {
     console.info(`[Vobiz] opened session ${call.sessionId} for the call`);
   }).catch(err => {
     console.warn("[Vobiz] could not open a session for the call, opening the record instead:", crmSays(err));
+    report("call-session-error", crmSays(err));
     if (call.contact) openContact(call.contact);
   });
 }
@@ -2150,9 +2182,11 @@ function openHomeSession() {
   }).then(sessionId => {
     homeSessionId = String(sessionId || "").replace(/"/g, "") || null;
     console.info(`[Vobiz] opened the phone session ${homeSessionId}`);
+    report("home-session", `opened ${homeSessionId}`);
     return homeSessionId;
   }).catch(err => {
     console.warn(`[Vobiz] could not open the phone session (is the session template "${V2_TEMPLATES.home}" there?):`, crmSays(err));
+    report("home-session-error", crmSays(err));
     return null;
   });
 }
