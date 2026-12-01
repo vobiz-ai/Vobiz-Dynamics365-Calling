@@ -180,6 +180,10 @@ async function init() {
   readSettings();
 
   cif.addHandler("onclicktoact", onClickToAct);
+  if (cifV2) {
+    cif.addHandler("onSessionClosed", onSessionClosed);
+    openHomeSession();
+  }
   on("dialbtn", "click", onDialButtonClick);
   on("vobiz-login-btn", "click", vobizLogin);
   on("vobiz-number-select", "change", vobizSelectNumber);
@@ -1326,6 +1330,7 @@ async function placeCall(raw, fromRecord = null) {
     currentRTCSession = sess;
     capIceGathering(sess, "call");
     attachRemoteAudio(sess);
+    if (cifV2) popForCall(call);
 
     sess.on("progress", () => { if (!call.answeredAtServer) setCallLine(`Ringing ${callLabel(call)}…`); });
     sess.on("confirmed", () => {
@@ -1691,7 +1696,7 @@ function startSipUA(line, displayName) {
     // No space in the User-Agent, deliberately: Vobiz stores it and later
     // interpolates it into a gateway URI, where JsSIP's default "JsSIP 3.10.1"
     // breaks the URI and the INVITE is dropped.
-    user_agent: "VobizDynamics365Calling/0.2.0",
+    user_agent: "VobizDynamics365Calling/0.2.1",
     // Vobiz's media server rejects JsSIP's default session-timer proposal with
     // "422 Session Interval Too Small", which surfaces as the opaque cause "SIP
     // Failure Code" and writes no CDR. Vobiz's own SDK sets this same flag.
@@ -2038,7 +2043,10 @@ const V2_TEMPLATES = {
   notification: "vobiz_incoming_call",
   session: "vobiz_call_session",
   sessionUnknown: "vobiz_call_session_unknown",
+  home: "vobiz_phone_session",
 };
+/** The idle session's id while it is open, so its closing can be told from a call session's. */
+let homeSessionId = null;
 /** How long the toast waits for the caller lookup, so it can show a name rather than a bare number. */
 const TOAST_LOOKUP_WAIT_MS = 1500;
 
@@ -2126,6 +2134,38 @@ function popForCall(call) {
 }
 
 /**
+ * The multisession app keeps a provider's panel hidden on its Home tab: a panel
+ * is seen only inside a session that it opened (Microsoft's own sample opens one
+ * at start-up for exactly this reason). So the panel opens an idle "Vobiz
+ * phone" session as soon as it is ready, anchored on the contact list, where
+ * the agent signs in and dials from. A closed idle session is not reopened
+ * uninvited: the next call opens its own session, and the panel is back.
+ */
+function openHomeSession() {
+  if (!cifV2 || homeSessionId) return Promise.resolve(null);
+  const input = { templateName: V2_TEMPLATES.home, templateParameters: {} };
+  return cif.canCreateSession().then(ok => {
+    if (ok !== true && ok !== "true") throw new Error("no more sessions can be opened");
+    return cif.createSession(JSON.stringify(input));
+  }).then(sessionId => {
+    homeSessionId = String(sessionId || "").replace(/"/g, "") || null;
+    console.info(`[Vobiz] opened the phone session ${homeSessionId}`);
+    return homeSessionId;
+  }).catch(err => {
+    console.warn(`[Vobiz] could not open the phone session (is the session template "${V2_TEMPLATES.home}" there?):`, crmSays(err));
+    return null;
+  });
+}
+
+/** A session of ours closed: forget the idle session's id so it can be opened again later. */
+function onSessionClosed(data) {
+  const p = VobizCifHost.parseEvent(data);
+  const id = String((p && p.sessionId) || "").replace(/"/g, "");
+  if (id && id === homeSessionId) homeSessionId = null;
+  return Promise.resolve(true);
+}
+
+/**
  * Click-to-call: CIF fires onclicktoact when an agent clicks a phone number on
  * a record, with the number, the field, and — as seen live on CIF 1.0 — the
  * record's type, id and title, so the call is logged on that record without a
@@ -2153,7 +2193,7 @@ function onClickToAct(data) {
 
 /** Open the panel: CIF 1.0's docked mode. Best effort; the host may decline. */
 function showPanel() {
-  if (!cif || typeof cif.setMode !== "function") return;
+  if (cifV2 || !cif || typeof cif.setMode !== "function") return;
   try {
     const r = cif.setMode(1);
     if (r && typeof r.catch === "function") r.catch(() => { /* already open, or not allowed */ });

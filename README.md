@@ -5,18 +5,19 @@ workspace): click-to-call, incoming-call screen pop and automatic call logging, 
 Channel Integration Framework (CIF). Vobiz hosts the panel at one address for every customer; the
 customer installs a small Dataverse solution that points Dynamics at it.
 
-**Status: Stage 2, the softphone (CIF 1.0: Sales Hub, Customer Service Hub).** The panel at `/` signs an
-agent in to Vobiz, registers over SIP, dials on click-to-call or from its own dial box, rings on incoming
-calls, pops the matching record, and logs every call to Dynamics as a Phone Call activity through CIF,
-under the agent's own identity. `/slot-check` is the Stage-1 diagnostic page and stays available.
-Copilot Service workspace (CIF 2.0) comes next.
+**Status: Stage 3, the softphone in both slots (CIF 1.0: Sales Hub, Customer Service Hub; CIF 2.0:
+Copilot Service workspace).** The panel at `/` signs an agent in to Vobiz, registers over SIP, dials on
+click-to-call or from its own dial box, rings on incoming calls, pops the matching record, and logs every
+call to Dynamics as a Phone Call activity through CIF, under the agent's own identity. In Copilot Service
+workspace it also raises Dynamics' own incoming-call toast and opens a session (a tab) per call.
+`/slot-check` is the Stage-1 diagnostic page and stays available.
 
 ## Run it
 
 ```
 cp .env.example backend/.env   # deployment settings only; never Vobiz credentials
 npm start                      # http://127.0.0.1:8111/ (PUBLIC_BASE_URL must be the public https address)
-npm install && npm test        # vitest: 165 tests against a fake Vobiz API; production has no dependencies
+npm install && npm test        # vitest: 170+ tests against a fake Vobiz API; production has no dependencies
 ```
 
 The backend reads its settings from the environment (or `backend/.env` when present). On the Vobiz
@@ -44,7 +45,23 @@ Routes: the panel (`GET /`, `/slot-check`, `/static/<file>`), its API (`/login`,
 
 ## Dynamics side
 
-CIF 1.0 provider record (Channel Integration Framework app → New): Channel URL
+**Copilot Service workspace (CIF 2.0).** The panel is told apart from the 1.0 slot by the library it is
+given (`createSession` and `notifyEvent` exist). The multisession app keeps a provider's panel hidden on
+its Home tab and shows it only inside a session the provider opened, so at start-up the panel opens an
+idle session from the template `vobiz_phone_session` (anchored on the contact list) and the agent signs
+in and dials there; an incoming call raises the toast template `vobiz_incoming_call` (Accept answers,
+Decline declines), and a call opens a session from `vobiz_call_session` (anchored on the caller's record)
+or `vobiz_call_session_unknown` (anchored on search) with the slugs `{callerName}`, `{number}`,
+`{entityName}`, `{entityId}`, `{recordTitle}`. The admin creates these in Copilot Service admin center →
+Support experience → Workspaces: the notification template (with a field `Number` = `{number}`), the
+application tab templates `vobiz_record_tab` (Entity record; `entityName` = `{entityName}`, `entityId` =
+`{entityId}`), `vobiz_search_tab` (Search; `searchText` = `{number}`) and `vobiz_contacts_tab` (Entity
+list; `entityName` = `contact`), the session templates (Generic, Docked, anchored on those tabs), the
+Third party voice channel provider (same Channel URL, outbound Yes, API version 2) and an experience
+profile that lists the provider and the agents. Microsoft's stated prerequisites for this slot are a
+Customer Service Enterprise licence per user and the Customer Service Representative role.
+
+**Sales Hub and Customer Service Hub (CIF 1.0).** Provider record (Channel Integration Framework app → New): Channel URL
 `https://integrations.vobiz.ai/dynamics/`, Enable Outbound Communication Yes, API Version 1.0, the apps
 it should show in (Sales Hub, Customer Service Hub), the roles that may see it. The page finds the org
 from the framing page's origin (or `?base=https://<org>.crm8.dynamics.com`) and loads

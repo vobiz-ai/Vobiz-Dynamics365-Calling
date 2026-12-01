@@ -1995,3 +1995,11 @@ describe("starting the backend", () => {
     expect(r.out).toMatch(/frame-ancestors: 'self' https:\/\/\*\.dynamics\.com/);
   });
 });
+
+describe("panel page loads are visible in the log", () => {
+  it("logs the framing origin when the page is served", async () => {
+    const res = await api("/", { headers: { Referer: "https://vobiztest.crm8.dynamics.com/main.aspx?appid=x" } });
+    expect(res.status).toBe(200);
+    expect(logs.join("\n")).toMatch(/panel page index\.html served to a frame from https:\/\/vobiztest\.crm8\.dynamics\.com/);
+  });
+});

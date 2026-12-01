@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import http from "node:http";
+import fs from "node:fs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -81,5 +82,20 @@ describe("the panel's files", () => {
       expect((await get(p)).status, p).toBe(404);
     }
     expect((await get("/", "HEAD")).status).toBe(200);
+  });
+});
+
+describe("Copilot Service workspace (CIF 2.0) template contract", () => {
+  const app = fs.readFileSync(new URL("../panel/app.js", import.meta.url), "utf8");
+  it.each([
+    "vobiz_incoming_call",
+    "vobiz_call_session",
+    "vobiz_call_session_unknown",
+    "vobiz_phone_session",
+  ])("the panel refers to the template %s by the name the install guide gives", name => {
+    expect(app).toContain(`"${name}"`);
+  });
+  it("opens its idle session at start-up and forgets it when it closes", () => {
+    expect(app).toMatch(/if \(cifV2\) \{\s*cif\.addHandler\("onSessionClosed", onSessionClosed\);\s*openHomeSession\(\);/);
   });
 });

@@ -47,7 +47,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 
 /* ------------------------------------------------------------------ *
  * Configuration
@@ -2053,6 +2053,8 @@ function createServer(cfg = config()) {
       sweep(cfg);
 
       if ((m === "GET" || m === "HEAD") && (PANEL_PAGES[p] || p.startsWith("/static/"))) {
+        // The page loads are logged (not the files), so the server shows when Dynamics framed the panel.
+        if (PANEL_PAGES[p]) log(`panel page ${PANEL_PAGES[p]} served to a frame from ${originOf(req.headers.referer || "") || "an unknown origin"}`);
         return sendPanelFile(cfg, res, PANEL_PAGES[p] || p.slice("/static/".length));
       }
 
