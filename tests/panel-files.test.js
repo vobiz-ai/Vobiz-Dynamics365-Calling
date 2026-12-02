@@ -95,7 +95,21 @@ describe("Copilot Service workspace (CIF 2.0) template contract", () => {
   ])("the panel refers to the template %s by the name the install guide gives", name => {
     expect(app).toContain(`"${name}"`);
   });
-  it("opens its idle session at start-up and forgets it when it closes", () => {
-    expect(app).toMatch(/if \(cifV2\) \{\s*cif\.addHandler\("onSessionClosed", onSessionClosed\);\s*openHomeSession\(\);/);
+  it("docks the panel at start-up and opens its idle session only when docking left it hidden", () => {
+    expect(app).toMatch(/if \(cifV2\) \{\s*cif\.addHandler\("onSessionClosed", onSessionClosed\);\s*showPanelV2\(\);/);
+    expect(app).toMatch(/await cif\.setMode\(1\)/);
+    expect(app).toMatch(/if \(docked && \(mode === "1" \|\| mode === "0"\)\) return;\s*await openHomeSession\(\);/);
+  });
+  it("hands Microsoft's library objects, not JSON strings, for sessions and toasts (its reference and sample pass objects)", () => {
+    expect(app.match(/cif\.createSession\(input\)/g)).toHaveLength(2);
+    expect(app).toMatch(/cif\.notifyEvent\(input\)/);
+    expect(app).not.toMatch(/cif\.(createSession|notifyEvent)\(JSON\.stringify/);
+  });
+  it("starts exactly once", () => {
+    expect(app.match(/^init\(\);$/gm)).toHaveLength(1);
+  });
+  it("spells out an error that has no readable message, so the log never says {}", () => {
+    expect(app).toMatch(/function describeObject\(o\)/);
+    expect(app).toMatch(/err instanceof Map \? Object\.fromEntries\(err\) : err/);
   });
 });

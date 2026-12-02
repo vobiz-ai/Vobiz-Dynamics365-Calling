@@ -17,7 +17,7 @@ workspace it also raises Dynamics' own incoming-call toast and opens a session (
 ```
 cp .env.example backend/.env   # deployment settings only; never Vobiz credentials
 npm start                      # http://127.0.0.1:8111/ (PUBLIC_BASE_URL must be the public https address)
-npm install && npm test        # vitest: 174 tests against a fake Vobiz API; production has no dependencies
+npm install && npm test        # vitest: 177 tests against a fake Vobiz API; production has no dependencies
 ```
 
 The backend reads its settings from the environment (or `backend/.env` when present). On the Vobiz
@@ -46,10 +46,13 @@ Routes: the panel (`GET /`, `/slot-check`, `/static/<file>`), its API (`/login`,
 ## Dynamics side
 
 **Copilot Service workspace (CIF 2.0).** The panel is told apart from the 1.0 slot by the library it is
-given (`createSession` and `notifyEvent` exist). The multisession app keeps a provider's panel hidden on
-its Home tab and shows it only inside a session the provider opened, so at start-up the panel opens an
-idle session from the template `vobiz_phone_session` (anchored on the contact list) and the agent signs
-in and dials there; an incoming call raises the toast template `vobiz_incoming_call` (Accept answers,
+given (`createSession` and `notifyEvent` exist). The multisession app keeps a provider's panel hidden until
+the provider asks for it, so at start-up the panel docks itself (`setMode(1)`, Microsoft's guidance for an
+org with one channel provider, repeated when a session closes) and, only if that left it hidden (an org
+with several providers has no panel on its Home tab), opens an idle session from the template
+`vobiz_phone_session` (anchored on the contact list) where the agent signs in and dials. Microsoft's
+library takes plain objects for `createSession` and `notifyEvent` (its reference and sample pass
+objects; a JSON string is rejected). An incoming call raises the toast template `vobiz_incoming_call` (Accept answers,
 Decline declines), and a call opens a session from `vobiz_call_session` (anchored on the caller's record)
 or `vobiz_call_session_unknown` (anchored on search) with the slugs `{callerName}`, `{number}`,
 `{entityName}`, `{entityId}`, `{recordTitle}`. The admin creates these in Copilot Service admin center →

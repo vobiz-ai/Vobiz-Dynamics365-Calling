@@ -212,7 +212,7 @@ async function initInsideDynamics() {
   cif.addHandler("onclicktoact", onClickToAct);
   if (cifV2) {
     cif.addHandler("onSessionClosed", onSessionClosed);
-    openHomeSession();
+    showPanelV2();
   }
   on("dialbtn", "click", onDialButtonClick);
   on("vobiz-login-btn", "click", vobizLogin);
@@ -1726,7 +1726,7 @@ function startSipUA(line, displayName) {
     // No space in the User-Agent, deliberately: Vobiz stores it and later
     // interpolates it into a gateway URI, where JsSIP's default "JsSIP 3.10.1"
     // breaks the URI and the INVITE is dropped.
-    user_agent: "VobizDynamics365Calling/0.2.2",
+    user_agent: "VobizDynamics365Calling/0.2.3",
     // Vobiz's media server rejects JsSIP's default session-timer proposal with
     // "422 Session Interval Too Small", which surfaces as the opaque cause "SIP
     // Failure Code" and writes no CDR. Vobiz's own SDK sets this same flag.
@@ -2030,10 +2030,31 @@ function logMissedCalls(items) {
 
 /** Dynamics' own words for a refusal, or "". CIF rejects with a string, an Error, or a JSON string. */
 function crmSays(err) {
-  let v = err && err.message !== undefined ? err.message : err;
+  let v = err instanceof Map ? Object.fromEntries(err) : err;
+  if (v && typeof v === "object" && typeof v.message === "string" && v.message) v = v.message;
   if (typeof v === "string") { try { const j = JSON.parse(v); v = j; } catch { /* plain text */ } }
-  if (v && typeof v === "object") v = v.message || (v.error && v.error.message) || v.errorMessage || JSON.stringify(v);
-  return String(v || "").replace(/\s+/g, " ").trim().slice(0, 160);
+  if (v && typeof v === "object") {
+    v = v.message || (v.error && v.error.message) || v.errorMessage || v.errorMsg || describeObject(v);
+  }
+  return String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, 160);
+}
+
+/**
+ * An object with nothing readable in it, spelled out by its own properties
+ * (an Error's message is not enumerable, a Map has no properties at all), so
+ * the log says more than "{}".
+ */
+function describeObject(o) {
+  const names = Object.getOwnPropertyNames(o).filter(k => k !== "stack").slice(0, 8);
+  if (!names.length) return Object.prototype.toString.call(o);
+  return names.map(k => {
+    let x;
+    try { x = o[k]; } catch { x = "?"; }
+    if (x instanceof Map) x = Object.fromEntries(x);
+    let s;
+    try { s = typeof x === "string" ? x : JSON.stringify(x); } catch { s = String(x); }
+    return `${k}=${s}`;
+  }).join(" ");
 }
 
 /** Problems already shown: one line in the panel, replaced by the newest. */
@@ -2116,7 +2137,7 @@ function raiseIncomingToast(call) {
     if (call.toast.done || !incomingPending || activeCall !== call) return;
     call.toast.shown = true;
     const input = { templateName: V2_TEMPLATES.notification, templateParameters: templateParameters(call), cancellationToken };
-    return cif.notifyEvent(JSON.stringify(input)).then(result => {
+    return cif.notifyEvent(input).then(result => {
       if (call.toast.done || activeCall !== call) return;
       const action = toastAction(result);
       console.info(`[Vobiz] Dynamics toast: ${action || "no action"}`);
@@ -2154,7 +2175,7 @@ function popForCall(call) {
   const input = { templateName, templateParameters: templateParameters(call) };
   cif.canCreateSession().then(ok => {
     if (ok !== true && ok !== "true") throw new Error("no more sessions can be opened");
-    return cif.createSession(JSON.stringify(input));
+    return cif.createSession(input);
   }).then(sessionId => {
     call.sessionId = String(sessionId || "").replace(/"/g, "");
     console.info(`[Vobiz] opened session ${call.sessionId} for the call`);
@@ -2166,19 +2187,49 @@ function popForCall(call) {
 }
 
 /**
- * The multisession app keeps a provider's panel hidden on its Home tab: a panel
- * is seen only inside a session that it opened (Microsoft's own sample opens one
- * at start-up for exactly this reason). So the panel opens an idle "Vobiz
- * phone" session as soon as it is ready, anchored on the contact list, where
- * the agent signs in and dials from. A closed idle session is not reopened
- * uninvited: the next call opens its own session, and the panel is back.
+ * The multisession app keeps a provider's panel hidden until the provider asks
+ * for it. Microsoft's guidance for an org with one channel provider: dock the
+ * panel (setMode 1) at the end of initialization, and again when the last
+ * session closes. An org with several providers cannot show a panel on its
+ * Home tab at all, so a session has to be opened (Microsoft's own sample opens
+ * one at start-up): the panel does that only when docking did not leave it
+ * visible. Each step is reported, so an install where the panel stays hidden
+ * can be read on the server.
+ */
+async function showPanelV2() {
+  if (!cifV2) return;
+  let docked = false;
+  try {
+    const result = await cif.setMode(1);
+    docked = true;
+    report("dock", crmSays(result) || "ok");
+  } catch (err) {
+    report("dock-error", crmSays(err));
+  }
+  let mode = "unknown";
+  try {
+    mode = String(await cif.getMode()).replace(/"/g, "");
+  } catch (err) {
+    report("mode-error", crmSays(err));
+  }
+  report("mode", mode);
+  // 1 = docked, 0 = minimized (still on screen, one click from open).
+  if (docked && (mode === "1" || mode === "0")) return;
+  await openHomeSession();
+}
+
+/**
+ * The idle "Vobiz phone" session: a tab anchored on the contact list, where the
+ * agent signs in and dials from, for an install whose Home tab will not show
+ * the panel. A closed idle session is not reopened uninvited: the next call
+ * opens its own session, and the panel is back.
  */
 function openHomeSession() {
   if (!cifV2 || homeSessionId) return Promise.resolve(null);
   const input = { templateName: V2_TEMPLATES.home, templateParameters: {} };
   return cif.canCreateSession().then(ok => {
     if (ok !== true && ok !== "true") throw new Error("no more sessions can be opened");
-    return cif.createSession(JSON.stringify(input));
+    return cif.createSession(input);
   }).then(sessionId => {
     homeSessionId = String(sessionId || "").replace(/"/g, "") || null;
     console.info(`[Vobiz] opened the phone session ${homeSessionId}`);
@@ -2191,11 +2242,18 @@ function openHomeSession() {
   });
 }
 
-/** A session of ours closed: forget the idle session's id so it can be opened again later. */
+/**
+ * A session of ours closed: forget the idle session's id so it can be opened
+ * again later, and dock the panel so it stays on screen without a session.
+ */
 function onSessionClosed(data) {
   const p = VobizCifHost.parseEvent(data);
   const id = String((p && p.sessionId) || "").replace(/"/g, "");
   if (id && id === homeSessionId) homeSessionId = null;
+  try {
+    const r = cif.setMode(1);
+    if (r && typeof r.catch === "function") r.catch(() => { /* another session has focus */ });
+  } catch { /* not available */ }
   return Promise.resolve(true);
 }
 
@@ -2235,5 +2293,4 @@ function showPanel() {
 }
 
 // Last, so every declaration above exists before init() can reach it.
-init();
 init();
