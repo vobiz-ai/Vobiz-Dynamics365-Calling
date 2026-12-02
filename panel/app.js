@@ -214,7 +214,9 @@ async function initInsideDynamics() {
     cif.addHandler("onSessionClosed", onSessionClosed);
     cif.addHandler("onpagenavigate", onPageNavigate);
     cif.addHandler("onSessionSwitched", onSessionSwitched);
-    showPanelV2();
+    cif.addHandler("onmodechanged", onModeChanged);
+    cif.addHandler("onsizechanged", onSizeChanged);
+    showPanelV2().then(startPanelWatch);
   }
   on("dialbtn", "click", onDialButtonClick);
   on("vobiz-login-btn", "click", vobizLogin);
@@ -1728,7 +1730,7 @@ function startSipUA(line, displayName) {
     // No space in the User-Agent, deliberately: Vobiz stores it and later
     // interpolates it into a gateway URI, where JsSIP's default "JsSIP 3.10.1"
     // breaks the URI and the INVITE is dropped.
-    user_agent: "VobizDynamics365Calling/0.2.5",
+    user_agent: "VobizDynamics365Calling/0.2.6",
     // Vobiz's media server rejects JsSIP's default session-timer proposal with
     // "422 Session Interval Too Small", which surfaces as the opaque cause "SIP
     // Failure Code" and writes no CDR. Vobiz's own SDK sets this same flag.
@@ -2257,6 +2259,68 @@ function popForCall(call) {
     report("call-session-error", crmSays(err));
     if (call.contact) openContact(call.contact);
   });
+}
+
+/**
+ * Whether Dynamics is actually drawing this panel. getMode answers 0 or 1
+ * only, and on 2026-12-02 it answered 1 (docked) on four loads in a row while
+ * nothing was on screen (a session the agent had opened by hand was being
+ * restored). The frame itself cannot lie: a hidden iframe has no size. Every
+ * change is reported with the page on screen, and when Dynamics says docked
+ * while the frame has no size, the panel asks to be docked once more, unless
+ * the agent just toggled it by hand (onmodechanged).
+ */
+let lastWatch = "";
+let lastModeEventAt = 0;
+let redockPending = false;
+
+function onModeChanged(data) {
+  const p = VobizCifHost.parseEvent(data);
+  lastModeEventAt = Date.now();
+  report("mode-event", String(p && p.value != null ? p.value : "?"));
+  return Promise.resolve(true);
+}
+
+function onSizeChanged(data) {
+  const p = VobizCifHost.parseEvent(data);
+  report("size-event", String(p && p.value != null ? p.value : "?"));
+  return Promise.resolve(true);
+}
+
+function frameDrawn() {
+  return window.innerWidth > 0 && window.innerHeight > 0;
+}
+
+function frameSize() {
+  return `${window.innerWidth}x${window.innerHeight}`;
+}
+
+function startPanelWatch() {
+  if (!cifV2) return;
+  window.addEventListener("resize", () => { watchPanel(); });
+  setInterval(watchPanel, 2000);
+  watchPanel();
+}
+
+async function watchPanel() {
+  const drawn = frameDrawn();
+  let mode = "?";
+  try { mode = String(await cif.getMode()).replace(/"/g, ""); } catch { mode = "error"; }
+  const state = `drawn=${drawn} size=${frameSize()} mode=${mode} vis=${document.visibilityState}`;
+  if (state === lastWatch) return;
+  lastWatch = state;
+  await recordOnScreen();
+  report("watch", `${state} screen=${screenNote}`);
+  if (drawn || mode !== "1" || redockPending || Date.now() - lastModeEventAt < 5000) return;
+  redockPending = true;
+  setTimeout(async () => {
+    let result;
+    try { result = crmSays(await cif.setMode(1)) || "ok"; } catch (err) { result = `error ${crmSays(err)}`; }
+    setTimeout(() => {
+      report("redock", `${result}; drawn=${frameDrawn()} size=${frameSize()}`);
+      redockPending = false;
+    }, 1500);
+  }, 1500);
 }
 
 /**

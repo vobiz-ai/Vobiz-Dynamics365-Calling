@@ -96,7 +96,7 @@ describe("Copilot Service workspace (CIF 2.0) template contract", () => {
     expect(app).toContain(`"${name}"`);
   });
   it("docks the panel at start-up and opens its idle session only when docking left it hidden", () => {
-    expect(app).toMatch(/if \(cifV2\) \{\s*cif\.addHandler\("onSessionClosed", onSessionClosed\);[\s\S]{0,200}?showPanelV2\(\);/);
+    expect(app).toMatch(/if \(cifV2\) \{\s*cif\.addHandler\("onSessionClosed", onSessionClosed\);[\s\S]{0,300}?showPanelV2\(\)\.then\(startPanelWatch\);/);
     expect(app).toMatch(/await cif\.setMode\(1\)/);
     expect(app).toMatch(/if \(docked && \(mode === "1" \|\| mode === "0"\)\) return;\s*await openHomeSession\(\);/);
   });
@@ -115,6 +115,14 @@ describe("Copilot Service workspace (CIF 2.0) template contract", () => {
     expect(app).toMatch(/function popForCall\(call\) \{[\s\S]{0,200}?recordOnScreen\(\)\.then\(shown => \{/);
     expect(app).toMatch(/if \(isCallers\(shown, call\.contact\)\) \{[\s\S]{0,300}?report\("call-pop", `kept the open/);
     expect(app).not.toMatch(/shownRecord/);
+  });
+  it("watches whether its frame is drawn and re-docks once when Dynamics says docked but draws nothing", () => {
+    expect(app).toMatch(/cif\.addHandler\("onmodechanged", onModeChanged\);\s*cif\.addHandler\("onsizechanged", onSizeChanged\);/);
+    expect(app).toMatch(/setInterval\(watchPanel, 2000\);/);
+    expect(app).toMatch(/return window\.innerWidth > 0 && window\.innerHeight > 0;/);
+    // Only when getMode says 1 and no manual toggle happened in the last 5 s; never twice at once.
+    expect(app).toMatch(/if \(drawn \|\| mode !== "1" \|\| redockPending \|\| Date\.now\(\) - lastModeEventAt < 5000\) return;/);
+    expect(app).toMatch(/report\("redock", /);
   });
   it("spells out an error that has no readable message, so the log never says {}", () => {
     expect(app).toMatch(/function describeObject\(o\)/);
