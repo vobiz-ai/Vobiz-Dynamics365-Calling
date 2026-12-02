@@ -96,7 +96,7 @@ describe("Copilot Service workspace (CIF 2.0) template contract", () => {
     expect(app).toContain(`"${name}"`);
   });
   it("docks the panel at start-up and opens its idle session only when docking left it hidden", () => {
-    expect(app).toMatch(/if \(cifV2\) \{\s*cif\.addHandler\("onSessionClosed", onSessionClosed\);\s*showPanelV2\(\);/);
+    expect(app).toMatch(/if \(cifV2\) \{\s*cif\.addHandler\("onSessionClosed", onSessionClosed\);[\s\S]{0,200}?showPanelV2\(\);/);
     expect(app).toMatch(/await cif\.setMode\(1\)/);
     expect(app).toMatch(/if \(docked && \(mode === "1" \|\| mode === "0"\)\) return;\s*await openHomeSession\(\);/);
   });
@@ -107,6 +107,12 @@ describe("Copilot Service workspace (CIF 2.0) template contract", () => {
   });
   it("starts exactly once", () => {
     expect(app.match(/^init\(\);$/gm)).toHaveLength(1);
+  });
+  it("keeps the open tab when the caller's record is already in front of the agent, else opens a session", () => {
+    expect(app).toMatch(/cif\.addHandler\("onpagenavigate", onPageNavigate\);\s*cif\.addHandler\("onSessionSwitched", onSessionSwitched\);/);
+    expect(app).toMatch(/if \(isShown\(call\.contact\)\) \{[\s\S]{0,300}?report\("call-pop", `kept the open/);
+    expect(app).toMatch(/pagetype"\) \|\| ""\)\.toLowerCase\(\) !== "entityrecord"\) return null;/);
+    expect(app).toMatch(/function onSessionSwitched\(\) \{\s*switchCount\+\+;\s*shownRecord = null;/);
   });
   it("spells out an error that has no readable message, so the log never says {}", () => {
     expect(app).toMatch(/function describeObject\(o\)/);

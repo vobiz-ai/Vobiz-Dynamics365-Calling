@@ -212,6 +212,8 @@ async function initInsideDynamics() {
   cif.addHandler("onclicktoact", onClickToAct);
   if (cifV2) {
     cif.addHandler("onSessionClosed", onSessionClosed);
+    cif.addHandler("onpagenavigate", onPageNavigate);
+    cif.addHandler("onSessionSwitched", onSessionSwitched);
     showPanelV2();
   }
   on("dialbtn", "click", onDialButtonClick);
@@ -1726,7 +1728,7 @@ function startSipUA(line, displayName) {
     // No space in the User-Agent, deliberately: Vobiz stores it and later
     // interpolates it into a gateway URI, where JsSIP's default "JsSIP 3.10.1"
     // breaks the URI and the INVITE is dropped.
-    user_agent: "VobizDynamics365Calling/0.2.3",
+    user_agent: "VobizDynamics365Calling/0.2.4",
     // Vobiz's media server rejects JsSIP's default session-timer proposal with
     // "422 Session Interval Too Small", which surfaces as the opaque cause "SIP
     // Failure Code" and writes no CDR. Vobiz's own SDK sets this same flag.
@@ -2164,13 +2166,70 @@ function dismissToast(call) {
 }
 
 /**
- * Where the agent lands when a call connects. Multisession: a session built
- * from the Vobiz template, anchored on the caller's record (or on search when
- * no record matched), which Dynamics opens as a tab. Otherwise, or when no
- * session can be created (ten is the limit), the record itself.
+ * The record in front of the agent, from Dynamics' page navigations (the main
+ * page's URL: pagetype, etn, id). Cleared when the agent switches session,
+ * until Dynamics says what the new one shows; a list or a dashboard clears it
+ * too. The counts go into the call-time report, so an install where these
+ * events never arrive can be told from the log.
+ */
+let shownRecord = null;
+let navCount = 0;
+let switchCount = 0;
+
+function onPageNavigate(data) {
+  const p = VobizCifHost.parseEvent(data);
+  navCount++;
+  shownRecord = recordInUrl(p && p.value);
+  return Promise.resolve(true);
+}
+
+function onSessionSwitched() {
+  switchCount++;
+  shownRecord = null;
+  return Promise.resolve(true);
+}
+
+/** {type, id} when a Unified Interface URL shows one of the records this panel knows, else null. */
+function recordInUrl(url) {
+  let u;
+  try { u = new URL(String(url || ""), location.href); } catch { return null; }
+  const q = u.searchParams;
+  if (String(q.get("pagetype") || "").toLowerCase() !== "entityrecord") return null;
+  const type = String(q.get("etn") || "").toLowerCase();
+  const id = recordId(q.get("id"));
+  if (!RECORD_TYPES.some(k => k.type === type) || !id) return null;
+  return { type, id };
+}
+
+/** A record id as the panel compares it: lower case, no braces; "" when it is not a GUID. */
+function recordId(value) {
+  const id = String(value || "").replace(/[{}]/g, "").toLowerCase();
+  return /^[0-9a-f-]{36}$/.test(id) ? id : "";
+}
+
+/** True when the caller's record is the one in front of the agent. */
+function isShown(contact) {
+  return Boolean(contact && shownRecord && shownRecord.type === String(contact.type || "").toLowerCase()
+    && shownRecord.id === recordId(contact.id));
+}
+
+/**
+ * Where the agent lands when a call connects. Multisession: the caller's
+ * record already in front of the agent keeps its tab (the owner's choice: a
+ * click-to-call from an open record, or a call back from someone just looked
+ * up, opens nothing new). Otherwise a session built from the Vobiz template,
+ * anchored on the caller's record (or on search when no record matched),
+ * which Dynamics opens as a tab. When no session can be created (ten is the
+ * limit), the record itself.
  */
 function popForCall(call) {
   if (!cifV2) { if (call.contact) openContact(call.contact); return; }
+  const seen = `navs=${navCount} switches=${switchCount}`;
+  if (isShown(call.contact)) {
+    console.info(`[Vobiz] the caller's ${call.contact.type} is already open; no new session`);
+    report("call-pop", `kept the open ${call.contact.type} tab; ${seen}`);
+    return;
+  }
   const templateName = call.contact ? V2_TEMPLATES.session : V2_TEMPLATES.sessionUnknown;
   const input = { templateName, templateParameters: templateParameters(call) };
   cif.canCreateSession().then(ok => {
@@ -2179,6 +2238,7 @@ function popForCall(call) {
   }).then(sessionId => {
     call.sessionId = String(sessionId || "").replace(/"/g, "");
     console.info(`[Vobiz] opened session ${call.sessionId} for the call`);
+    report("call-pop", `opened ${templateName}; shown=${shownRecord ? shownRecord.type : "none"}; ${seen}`);
   }).catch(err => {
     console.warn("[Vobiz] could not open a session for the call, opening the record instead:", crmSays(err));
     report("call-session-error", crmSays(err));
