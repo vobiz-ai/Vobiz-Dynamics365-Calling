@@ -52,8 +52,9 @@ org with one channel provider, repeated when a session closes) and, only if that
 with several providers has no panel on its Home tab), opens an idle session from the template
 `vobiz_phone_session` (anchored on the contact list) where the agent signs in and dials. Microsoft's
 library takes plain objects for `createSession` and `notifyEvent` (its reference and sample pass
-objects; a JSON string is rejected). A call to or from the record already in front of the agent (from Dynamics'
-`onpagenavigate`) keeps that tab; any other call opens its own session. An incoming call raises the toast template `vobiz_incoming_call` (Accept answers,
+objects; a JSON string is rejected). A call to or from the record on screen at that moment (the panel asks
+`getEnvironment` when the call connects; the page-navigation and session-switch events are not raised for
+a session the agent opened by hand) keeps that tab; any other call opens its own session. An incoming call raises the toast template `vobiz_incoming_call` (Accept answers,
 Decline declines), and a call opens a session from `vobiz_call_session` (anchored on the caller's record)
 or `vobiz_call_session_unknown` (anchored on search) with the slugs `{callerName}`, `{number}`,
 `{entityName}`, `{entityId}`, `{recordTitle}`. The admin creates these in Copilot Service admin center →

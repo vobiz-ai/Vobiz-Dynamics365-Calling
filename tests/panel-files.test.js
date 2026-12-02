@@ -108,11 +108,13 @@ describe("Copilot Service workspace (CIF 2.0) template contract", () => {
   it("starts exactly once", () => {
     expect(app.match(/^init\(\);$/gm)).toHaveLength(1);
   });
-  it("keeps the open tab when the caller's record is already in front of the agent, else opens a session", () => {
-    expect(app).toMatch(/cif\.addHandler\("onpagenavigate", onPageNavigate\);\s*cif\.addHandler\("onSessionSwitched", onSessionSwitched\);/);
-    expect(app).toMatch(/if \(isShown\(call\.contact\)\) \{[\s\S]{0,300}?report\("call-pop", `kept the open/);
-    expect(app).toMatch(/pagetype"\) \|\| ""\)\.toLowerCase\(\) !== "entityrecord"\) return null;/);
-    expect(app).toMatch(/function onSessionSwitched\(\) \{\s*switchCount\+\+;\s*shownRecord = null;/);
+  it("asks Dynamics what is on screen at call time: the caller's record keeps its tab, anything else opens a session", () => {
+    // Not from onpagenavigate/onSessionSwitched: a switch from a hand-opened record session to Home raises neither (T-132).
+    expect(app).toMatch(/async function recordOnScreen\(\) \{[\s\S]{0,200}?await cif\.getEnvironment\(\)/);
+    expect(app).toMatch(/if \(pageType !== "entityrecord" \|\| !id\) return null;/);
+    expect(app).toMatch(/function popForCall\(call\) \{[\s\S]{0,200}?recordOnScreen\(\)\.then\(shown => \{/);
+    expect(app).toMatch(/if \(isCallers\(shown, call\.contact\)\) \{[\s\S]{0,300}?report\("call-pop", `kept the open/);
+    expect(app).not.toMatch(/shownRecord/);
   });
   it("spells out an error that has no readable message, so the log never says {}", () => {
     expect(app).toMatch(/function describeObject\(o\)/);

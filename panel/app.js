@@ -1728,7 +1728,7 @@ function startSipUA(line, displayName) {
     // No space in the User-Agent, deliberately: Vobiz stores it and later
     // interpolates it into a gateway URI, where JsSIP's default "JsSIP 3.10.1"
     // breaks the URI and the INVITE is dropped.
-    user_agent: "VobizDynamics365Calling/0.2.4",
+    user_agent: "VobizDynamics365Calling/0.2.5",
     // Vobiz's media server rejects JsSIP's default session-timer proposal with
     // "422 Session Interval Too Small", which surfaces as the opaque cause "SIP
     // Failure Code" and writes no CDR. Vobiz's own SDK sets this same flag.
@@ -2166,38 +2166,48 @@ function dismissToast(call) {
 }
 
 /**
- * The record in front of the agent, from Dynamics' page navigations (the main
- * page's URL: pagetype, etn, id). Cleared when the agent switches session,
- * until Dynamics says what the new one shows; a list or a dashboard clears it
- * too. The counts go into the call-time report, so an install where these
- * events never arrive can be told from the log.
+ * How often Dynamics told the panel about page navigations and session
+ * switches. Counted for the call-time report only: the retest of 2026-12-02
+ * showed that going from a record the agent opened by hand to Home raises
+ * neither event, so a record remembered from them goes stale. The decision
+ * below asks Dynamics what is on screen at the moment of the call instead.
  */
-let shownRecord = null;
 let navCount = 0;
 let switchCount = 0;
 
-function onPageNavigate(data) {
-  const p = VobizCifHost.parseEvent(data);
+function onPageNavigate() {
   navCount++;
-  shownRecord = recordInUrl(p && p.value);
   return Promise.resolve(true);
 }
 
 function onSessionSwitched() {
   switchCount++;
-  shownRecord = null;
   return Promise.resolve(true);
 }
 
-/** {type, id} when a Unified Interface URL shows one of the records this panel knows, else null. */
-function recordInUrl(url) {
-  let u;
-  try { u = new URL(String(url || ""), location.href); } catch { return null; }
-  const q = u.searchParams;
-  if (String(q.get("pagetype") || "").toLowerCase() !== "entityrecord") return null;
-  const type = String(q.get("etn") || "").toLowerCase();
-  const id = recordId(q.get("id"));
-  if (!RECORD_TYPES.some(k => k.type === type) || !id) return null;
+/** What the last getEnvironment said about the page, short and without the full id, for the report. */
+let screenNote = "unasked";
+
+/**
+ * The page in front of the agent right now, from CIF's getEnvironment (the
+ * main page's pageType, etn and id): {type, id} when it is a record, else
+ * null. Asked at call time, so a session switch the panel was never told
+ * about cannot mislead it.
+ */
+async function recordOnScreen() {
+  let env;
+  try {
+    env = VobizCifHost.parseEvent(await cif.getEnvironment());
+  } catch (err) {
+    screenNote = `error ${crmSays(err)}`;
+    return null;
+  }
+  const e = env && typeof env === "object" ? env : {};
+  const pageType = String(e.pageType || e.pagetype || "").toLowerCase();
+  const type = String(e.etn || e.entityName || e.entityname || "").toLowerCase();
+  const id = recordId(e.id || e.recordId || e.entityId);
+  screenNote = `${pageType || "?"} ${type || "?"} ${id ? id.slice(0, 8) : "-"}`;
+  if (pageType !== "entityrecord" || !id) return null;
   return { type, id };
 }
 
@@ -2207,15 +2217,16 @@ function recordId(value) {
   return /^[0-9a-f-]{36}$/.test(id) ? id : "";
 }
 
-/** True when the caller's record is the one in front of the agent. */
-function isShown(contact) {
-  return Boolean(contact && shownRecord && shownRecord.type === String(contact.type || "").toLowerCase()
-    && shownRecord.id === recordId(contact.id));
+/** True when the record on screen is the caller's: the same id, and the same type when both are known. */
+function isCallers(shown, contact) {
+  if (!shown || !contact || shown.id !== recordId(contact.id)) return false;
+  const type = String(contact.type || "").toLowerCase();
+  return !shown.type || !type || shown.type === type;
 }
 
 /**
  * Where the agent lands when a call connects. Multisession: the caller's
- * record already in front of the agent keeps its tab (the owner's choice: a
+ * record on screen at that moment keeps its tab (the owner's choice: a
  * click-to-call from an open record, or a call back from someone just looked
  * up, opens nothing new). Otherwise a session built from the Vobiz template,
  * anchored on the caller's record (or on search when no record matched),
@@ -2224,21 +2235,23 @@ function isShown(contact) {
  */
 function popForCall(call) {
   if (!cifV2) { if (call.contact) openContact(call.contact); return; }
-  const seen = `navs=${navCount} switches=${switchCount}`;
-  if (isShown(call.contact)) {
-    console.info(`[Vobiz] the caller's ${call.contact.type} is already open; no new session`);
-    report("call-pop", `kept the open ${call.contact.type} tab; ${seen}`);
-    return;
-  }
-  const templateName = call.contact ? V2_TEMPLATES.session : V2_TEMPLATES.sessionUnknown;
-  const input = { templateName, templateParameters: templateParameters(call) };
-  cif.canCreateSession().then(ok => {
-    if (ok !== true && ok !== "true") throw new Error("no more sessions can be opened");
-    return cif.createSession(input);
-  }).then(sessionId => {
-    call.sessionId = String(sessionId || "").replace(/"/g, "");
-    console.info(`[Vobiz] opened session ${call.sessionId} for the call`);
-    report("call-pop", `opened ${templateName}; shown=${shownRecord ? shownRecord.type : "none"}; ${seen}`);
+  recordOnScreen().then(shown => {
+    const seen = `screen=${screenNote}; navs=${navCount} switches=${switchCount}`;
+    if (isCallers(shown, call.contact)) {
+      console.info(`[Vobiz] the caller's ${call.contact.type} is on screen; no new session`);
+      report("call-pop", `kept the open ${call.contact.type} tab; ${seen}`);
+      return undefined;
+    }
+    const templateName = call.contact ? V2_TEMPLATES.session : V2_TEMPLATES.sessionUnknown;
+    const input = { templateName, templateParameters: templateParameters(call) };
+    return cif.canCreateSession().then(ok => {
+      if (ok !== true && ok !== "true") throw new Error("no more sessions can be opened");
+      return cif.createSession(input);
+    }).then(sessionId => {
+      call.sessionId = String(sessionId || "").replace(/"/g, "");
+      console.info(`[Vobiz] opened session ${call.sessionId} for the call`);
+      report("call-pop", `opened ${templateName}; ${seen}`);
+    });
   }).catch(err => {
     console.warn("[Vobiz] could not open a session for the call, opening the record instead:", crmSays(err));
     report("call-session-error", crmSays(err));
