@@ -1342,7 +1342,7 @@ async function placeCall(raw, fromRecord = null) {
     return;
   }
 
-  const call = newCall({ direction: "outbound", number, recorded: wantsRecording(), contact: fromRecord });
+  const call = newCall({ direction: "outbound", number, recorded: wantsRecording(), contact: fromRecord, clicked: Boolean(fromRecord) });
   activeCall = call;
   refreshDialState();
   setHangupVisible(true);
@@ -1731,7 +1731,7 @@ function startSipUA(line, displayName) {
     // No space in the User-Agent, deliberately: Vobiz stores it and later
     // interpolates it into a gateway URI, where JsSIP's default "JsSIP 3.10.1"
     // breaks the URI and the INVITE is dropped.
-    user_agent: "VobizDynamics365Calling/0.2.7",
+    user_agent: "VobizDynamics365Calling/0.2.8",
     // Vobiz's media server rejects JsSIP's default session-timer proposal with
     // "422 Session Interval Too Small", which surfaces as the opaque cause "SIP
     // Failure Code" and writes no CDR. Vobiz's own SDK sets this same flag.
@@ -2188,46 +2188,36 @@ function onSessionSwitched() {
   return Promise.resolve(true);
 }
 
-/** What the last getEnvironment said about the page, short and without the full id, for the report. */
+/** What the panel last learned about the focused session, short, for the report. */
 let screenNote = "unasked";
 
 /**
- * The page in front of the agent right now, from CIF's getEnvironment (the
- * main page's pageType, etn and id): {type, id} when it is a record, else
- * null. Asked at call time, so a session switch the panel was never told
- * about cannot mislead it.
+ * The sessions this panel created, by session id, each with the record it
+ * was anchored on ({type, id}; empty for the home or search session). Kept
+ * because Dynamics answers session questions only for the provider's own
+ * sessions, and tells the panel when one of them closes.
  */
-async function recordOnScreen() {
-  let env;
-  try {
-    env = VobizCifHost.parseEvent(await cif.getEnvironment());
-  } catch (err) {
-    screenNote = `error ${crmSays(err)}`;
-    return null;
-  }
-  const e = env && typeof env === "object" ? env : {};
-  const pageType = String(e.pageType || e.pagetype || "").toLowerCase();
-  const type = String(e.etn || e.entityName || e.entityname || "").toLowerCase();
-  const id = recordId(e.id || e.recordId || e.entityId);
-  screenNote = `${pageType || "?"} ${type || "?"} ${id ? id.slice(0, 8) : "-"}`;
-  if (!pageType) screenNote += ` raw=${pageFields(e)}`;
-  if (pageType !== "entityrecord" || !id) return null;
-  return { type, id };
-}
+const ourSessions = new Map();
 
 /**
- * The page-related fields of a getEnvironment result, for the log when no
- * page type was found: names and short values, GUIDs cut to 8 characters.
+ * The record anchoring the focused session when this panel created that
+ * session, else null. In Copilot Service workspace getEnvironment carries
+ * no page fields and the session events skip sessions the agent opened by
+ * hand (tested 2026-12-02), so this is the one thing the panel can know for
+ * sure about what the agent is looking at.
  */
-function pageFields(env) {
-  const out = [];
-  for (const k of Object.keys(env || {})) {
-    if (!/page|etn|entity|^id$|navigation/i.test(k)) continue;
-    let v = String(env[k] == null ? "" : env[k]).replace(/[{}]/g, "");
-    if (/^[0-9a-f-]{36}$/i.test(v)) v = v.slice(0, 8);
-    out.push(`${k}=${v.slice(0, 40)}`);
+async function focusedOwnRecord() {
+  let id = "";
+  try {
+    id = String((await cif.getFocusedSession()) || "").replace(/"/g, "");
+  } catch (err) {
+    screenNote = `focus-error ${crmSays(err)}`;
+    return null;
   }
-  return out.length ? out.join(" ") : "none";
+  if (!id || id === "null") { screenNote = "focus: not one of ours"; return null; }
+  const own = ourSessions.get(id);
+  screenNote = own ? `focus: own session ${own.type || "no record"}` : `focus: unknown session ${id.slice(0, 12)}`;
+  return own || null;
 }
 
 /** A record id as the panel compares it: lower case, no braces; "" when it is not a GUID. */
@@ -2238,27 +2228,35 @@ function recordId(value) {
 
 /** True when the record on screen is the caller's: the same id, and the same type when both are known. */
 function isCallers(shown, contact) {
-  if (!shown || !contact || shown.id !== recordId(contact.id)) return false;
+  if (!shown || !contact || !shown.id || shown.id !== recordId(contact.id)) return false;
   const type = String(contact.type || "").toLowerCase();
   return !shown.type || !type || shown.type === type;
 }
 
 /**
- * Where the agent lands when a call connects. Multisession: the caller's
- * record on screen at that moment keeps its tab (the owner's choice: a
- * click-to-call from an open record, or a call back from someone just looked
- * up, opens nothing new). Otherwise a session built from the Vobiz template,
- * anchored on the caller's record (or on search when no record matched),
- * which Dynamics opens as a tab. When no session can be created (ten is the
- * limit), the record itself.
+ * Where the agent lands when a call connects. Multisession, the owner's
+ * choice (2026-12-02): no new tab when the agent is already on the caller's
+ * record. The panel can be sure of that in two cases only: the agent clicked
+ * the number on the record itself, or the focused session is one this panel
+ * created for that record (a call back from someone just talked to). Any
+ * other call opens a session built from the Vobiz template, anchored on the
+ * caller's record (or on search when no record matched), which Dynamics
+ * opens as a tab; a record the agent opened by hand therefore gets a second
+ * tab, because Dynamics does not tell providers about such sessions. When no
+ * session can be created (ten is the limit), the record itself.
  */
 function popForCall(call) {
   if (!cifV2) { if (call.contact) openContact(call.contact); return; }
-  recordOnScreen().then(shown => {
-    const seen = `screen=${screenNote}; navs=${navCount} switches=${switchCount}`;
+  const seen = `navs=${navCount} switches=${switchCount}`;
+  if (call.clicked && call.contact) {
+    console.info(`[Vobiz] click-to-call on the ${call.contact.type}; no new session`);
+    report("call-pop", `kept the ${call.contact.type} the agent clicked on; ${seen}`);
+    return;
+  }
+  focusedOwnRecord().then(shown => {
     if (isCallers(shown, call.contact)) {
-      console.info(`[Vobiz] the caller's ${call.contact.type} is on screen; no new session`);
-      report("call-pop", `kept the open ${call.contact.type} tab; ${seen}`);
+      console.info(`[Vobiz] the caller's ${call.contact.type} is the focused session; no new session`);
+      report("call-pop", `kept the open ${call.contact.type} session; ${seen}`);
       return undefined;
     }
     const templateName = call.contact ? V2_TEMPLATES.session : V2_TEMPLATES.sessionUnknown;
@@ -2268,8 +2266,10 @@ function popForCall(call) {
       return cif.createSession(input);
     }).then(sessionId => {
       call.sessionId = String(sessionId || "").replace(/"/g, "");
+      const anchor = call.contact ? { type: String(call.contact.type || "").toLowerCase(), id: recordId(call.contact.id) } : { type: "", id: "" };
+      if (call.sessionId) ourSessions.set(call.sessionId, anchor);
       console.info(`[Vobiz] opened session ${call.sessionId} for the call`);
-      report("call-pop", `opened ${templateName}; ${seen}`);
+      report("call-pop", `opened ${templateName}; ${screenNote}; ${seen}`);
     });
   }).catch(err => {
     console.warn("[Vobiz] could not open a session for the call, opening the record instead:", crmSays(err));
@@ -2334,8 +2334,8 @@ async function watchPanel() {
   const state = `drawn=${drawn} size=${frameSize()} mode=${mode} vis=${document.visibilityState}`;
   if (state === lastWatch) return;
   lastWatch = state;
-  await recordOnScreen();
-  report("watch", `${state} screen=${screenNote}`);
+  await focusedOwnRecord();
+  report("watch", `${state} ${screenNote}`);
   if (drawn || mode !== "1" || redockPending || Date.now() - lastModeEventAt < 5000) return;
   redockPending = true;
   setTimeout(async () => {
@@ -2394,6 +2394,7 @@ function openHomeSession() {
     return cif.createSession(input);
   }).then(sessionId => {
     homeSessionId = String(sessionId || "").replace(/"/g, "") || null;
+    if (homeSessionId) ourSessions.set(homeSessionId, { type: "", id: "" });
     console.info(`[Vobiz] opened the phone session ${homeSessionId}`);
     report("home-session", `opened ${homeSessionId}`);
     return homeSessionId;
@@ -2412,6 +2413,7 @@ function onSessionClosed(data) {
   const p = VobizCifHost.parseEvent(data);
   const id = String((p && p.sessionId) || "").replace(/"/g, "");
   if (id && id === homeSessionId) homeSessionId = null;
+  if (id) ourSessions.delete(id);
   try {
     const r = cif.setMode(1);
     if (r && typeof r.catch === "function") r.catch(() => { /* another session has focus */ });

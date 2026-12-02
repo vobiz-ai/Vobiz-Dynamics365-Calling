@@ -108,13 +108,16 @@ describe("Copilot Service workspace (CIF 2.0) template contract", () => {
   it("starts exactly once", () => {
     expect(app.match(/^init\(\);$/gm)).toHaveLength(1);
   });
-  it("asks Dynamics what is on screen at call time: the caller's record keeps its tab, anything else opens a session", () => {
-    // Not from onpagenavigate/onSessionSwitched: a switch from a hand-opened record session to Home raises neither (T-132).
-    expect(app).toMatch(/async function recordOnScreen\(\) \{[\s\S]{0,200}?await cif\.getEnvironment\(\)/);
-    expect(app).toMatch(/if \(pageType !== "entityrecord" \|\| !id\) return null;/);
-    expect(app).toMatch(/function popForCall\(call\) \{[\s\S]{0,200}?recordOnScreen\(\)\.then\(shown => \{/);
+  it("keeps the tab only when it can be sure: click-to-call on a record, or a call into a session the panel opened", () => {
+    // CIF 2.0's getEnvironment has no page fields and the session events skip hand-opened sessions (T-132, 2026-12-02).
+    expect(app).toMatch(/clicked: Boolean\(fromRecord\)/);
+    expect(app).toMatch(/if \(call\.clicked && call\.contact\) \{[\s\S]{0,200}?report\("call-pop", `kept the /);
+    expect(app).toMatch(/async function focusedOwnRecord\(\) \{[\s\S]{0,200}?await cif\.getFocusedSession\(\)/);
+    expect(app).toMatch(/function popForCall\(call\) \{[\s\S]{0,400}?focusedOwnRecord\(\)\.then\(shown => \{/);
     expect(app).toMatch(/if \(isCallers\(shown, call\.contact\)\) \{[\s\S]{0,300}?report\("call-pop", `kept the open/);
-    expect(app).not.toMatch(/shownRecord/);
+    expect(app).toMatch(/if \(call\.sessionId\) ourSessions\.set\(call\.sessionId, anchor\);/);
+    expect(app).toMatch(/if \(id\) ourSessions\.delete\(id\);/);
+    expect(app).not.toMatch(/shownRecord|recordOnScreen|pageFields/);
   });
   it("watches whether its frame is drawn and re-docks once when Dynamics says docked but draws nothing", () => {
     expect(app).toMatch(/cif\.addHandler\("onmodechanged", onModeChanged\);\s*cif\.addHandler\("onsizechanged", onSizeChanged\);/);
