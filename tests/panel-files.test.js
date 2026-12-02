@@ -132,6 +132,13 @@ describe("Copilot Service workspace (CIF 2.0) template contract", () => {
     expect(app).toMatch(/if \(value !== lastSizeEvent\) \{\s*lastSizeEvent = value;\s*report\("size-event", value\);/);
     expect(app).toMatch(/report\("env-keys", Object\.keys\(dynamics \|\| \{\}\)\.sort\(\)\.join\(","\)/);
   });
+  it("heals Dynamics' restore quirk: a hide right after start is docked again, then the phone session opens", () => {
+    expect(app).toMatch(/considerHeal\(mode\);/);
+    expect(app).toMatch(/if \(healState !== "idle" \|\| mode !== "2"\) return;\s*if \(Date\.now\(\) - watchStartedAt > HEAL_WINDOW_MS\) return;/);
+    expect(app).toMatch(/const HEAL_DELAYS_MS = \[6000, 10000, 20000\];/);
+    expect(app).toMatch(/report\("heal", `try \$\{healTries\}: setMode\(1\)/);
+    expect(app).toMatch(/report\("heal", "Dynamics keeps the panel hidden; opening the phone session"\);\s*await openHomeSession\(\);/);
+  });
   it("spells out an error that has no readable message, so the log never says {}", () => {
     expect(app).toMatch(/function describeObject\(o\)/);
     expect(app).toMatch(/err instanceof Map \? Object\.fromEntries\(err\) : err/);

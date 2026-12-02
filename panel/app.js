@@ -1731,7 +1731,7 @@ function startSipUA(line, displayName) {
     // No space in the User-Agent, deliberately: Vobiz stores it and later
     // interpolates it into a gateway URI, where JsSIP's default "JsSIP 3.10.1"
     // breaks the URI and the INVITE is dropped.
-    user_agent: "VobizDynamics365Calling/0.2.9",
+    user_agent: "VobizDynamics365Calling/0.2.10",
     // Vobiz's media server rejects JsSIP's default session-timer proposal with
     // "422 Session Interval Too Small", which surfaces as the opaque cause "SIP
     // Failure Code" and writes no CDR. Vobiz's own SDK sets this same flag.
@@ -2329,16 +2329,26 @@ function startPanelWatch() {
   watchPanel();
 }
 
+async function currentMode() {
+  try { return String(await cif.getMode()).replace(/"/g, ""); } catch { return "error"; }
+}
+
+function wait(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
 async function watchPanel() {
   const drawn = frameDrawn();
-  let mode = "?";
-  try { mode = String(await cif.getMode()).replace(/"/g, ""); } catch { mode = "error"; }
-  // Mode 2 = hidden by Dynamics on purpose (a session that is not this panel's has focus); left alone.
+  const mode = await currentMode();
+  // Mode 2 = hidden by Dynamics on purpose (a session that is not this panel's has focus); left alone,
+  // except in the first seconds after start (see considerHeal).
   const state = `drawn=${drawn} size=${frameSize()} mode=${mode} vis=${document.visibilityState}`;
-  if (state === lastWatch) return;
-  lastWatch = state;
-  await focusedOwnRecord();
-  report("watch", `${state} ${screenNote}`);
+  if (state !== lastWatch) {
+    lastWatch = state;
+    await focusedOwnRecord();
+    report("watch", `${state} ${screenNote}`);
+  }
+  considerHeal(mode);
   if (drawn || mode !== "1" || redockPending || Date.now() - lastModeEventAt < 5000) return;
   if (Date.now() - watchStartedAt < 5000) return;
   redockPending = true;
@@ -2350,6 +2360,53 @@ async function watchPanel() {
       redockPending = false;
     }, 1500);
   }, 1500);
+}
+
+/**
+ * Dynamics' restore quirk (seen on video, 2026-12-02): on a reload with a
+ * session the agent opened by hand restored, the panel is docked, visible
+ * for about a second, hidden (mode 2) when the restore finishes, and not
+ * shown again when the agent clicks Home. A hide in the first seconds after
+ * start is taken for that quirk (a later hide is Dynamics' rule for a
+ * hand-opened session in front, which clears itself on Home): dock again a
+ * few times, and when Dynamics keeps the panel hidden, open the phone
+ * session, where a provider's panel is always shown.
+ */
+let healState = "idle";
+let healTries = 0;
+const HEAL_WINDOW_MS = 15000;
+const HEAL_DELAYS_MS = [6000, 10000, 20000];
+
+function considerHeal(mode) {
+  if (healState !== "idle" || mode !== "2") return;
+  if (Date.now() - watchStartedAt > HEAL_WINDOW_MS) return;
+  healState = "pending";
+  healTries = 0;
+  setTimeout(healPanel, HEAL_DELAYS_MS[0]);
+}
+
+async function healPanel() {
+  const before = await currentMode();
+  if (before !== "2") {
+    healState = "done";
+    report("heal", `not needed: mode ${before}`);
+    return;
+  }
+  healTries++;
+  let result;
+  try { result = crmSays(await cif.setMode(1)) || "ok"; } catch (err) { result = `error ${crmSays(err)}`; }
+  await wait(2000);
+  const after = await currentMode();
+  await focusedOwnRecord();
+  report("heal", `try ${healTries}: setMode(1) -> ${result}; mode after 2 s = ${after}; ${screenNote}`);
+  if (after === "1") { healState = "done"; return; }
+  if (healTries < HEAL_DELAYS_MS.length) {
+    setTimeout(healPanel, HEAL_DELAYS_MS[healTries]);
+    return;
+  }
+  healState = "done";
+  report("heal", "Dynamics keeps the panel hidden; opening the phone session");
+  await openHomeSession();
 }
 
 /**

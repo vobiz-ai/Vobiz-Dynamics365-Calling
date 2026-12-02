@@ -17,7 +17,7 @@ workspace it also raises Dynamics' own incoming-call toast and opens a session (
 ```
 cp .env.example backend/.env   # deployment settings only; never Vobiz credentials
 npm start                      # http://127.0.0.1:8111/ (PUBLIC_BASE_URL must be the public https address)
-npm install && npm test        # vitest: 179 tests against a fake Vobiz API; production has no dependencies
+npm install && npm test        # vitest: 180 tests against a fake Vobiz API; production has no dependencies
 ```
 
 The backend reads its settings from the environment (or `backend/.env` when present). On the Vobiz
@@ -57,7 +57,9 @@ created, and hides it (mode 2, re-applied within a second of any dock request) w
 opened by hand has focus. So a call keeps the current tab only when the focused session is the panel's own
 and anchored on the caller (`getFocusedSession` answers only for the provider's sessions); every other
 call, click-to-call from a hand-opened record included, opens the panel's own session, the one place the
-call controls can be seen. A record opened by hand therefore gets a second tab. The panel also
+call controls can be seen. A record opened by hand therefore gets a second tab. After a browser reload with
+such a tab restored, Dynamics hides the panel and does not show it again on Home; the panel docks itself
+again a few times and, failing that, opens the phone session (`vobiz_phone_session`). The panel also
 watches whether Dynamics is drawing its frame (a hidden iframe has no size) and asks to be docked again
 when `getMode` says docked while nothing is drawn; every change goes to the log as `watch`/`redock`. An incoming call raises the toast template `vobiz_incoming_call` (Accept answers,
 Decline declines), and a call opens a session from `vobiz_call_session` (anchored on the caller's record)
