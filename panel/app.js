@@ -203,6 +203,7 @@ async function initInsideDynamics() {
 
   agent = await whoAmI();
   report("agent", agent ? "known" : "unknown");
+  report("env-keys", Object.keys(dynamics || {}).sort().join(",").slice(0, 300) || "none");
   if (!agent) {
     setStatus("Could not tell which Dynamics 365 user you are — reload Dynamics and try again.");
     return;
@@ -1730,7 +1731,7 @@ function startSipUA(line, displayName) {
     // No space in the User-Agent, deliberately: Vobiz stores it and later
     // interpolates it into a gateway URI, where JsSIP's default "JsSIP 3.10.1"
     // breaks the URI and the INVITE is dropped.
-    user_agent: "VobizDynamics365Calling/0.2.6",
+    user_agent: "VobizDynamics365Calling/0.2.7",
     // Vobiz's media server rejects JsSIP's default session-timer proposal with
     // "422 Session Interval Too Small", which surfaces as the opaque cause "SIP
     // Failure Code" and writes no CDR. Vobiz's own SDK sets this same flag.
@@ -2209,8 +2210,24 @@ async function recordOnScreen() {
   const type = String(e.etn || e.entityName || e.entityname || "").toLowerCase();
   const id = recordId(e.id || e.recordId || e.entityId);
   screenNote = `${pageType || "?"} ${type || "?"} ${id ? id.slice(0, 8) : "-"}`;
+  if (!pageType) screenNote += ` raw=${pageFields(e)}`;
   if (pageType !== "entityrecord" || !id) return null;
   return { type, id };
+}
+
+/**
+ * The page-related fields of a getEnvironment result, for the log when no
+ * page type was found: names and short values, GUIDs cut to 8 characters.
+ */
+function pageFields(env) {
+  const out = [];
+  for (const k of Object.keys(env || {})) {
+    if (!/page|etn|entity|^id$|navigation/i.test(k)) continue;
+    let v = String(env[k] == null ? "" : env[k]).replace(/[{}]/g, "");
+    if (/^[0-9a-f-]{36}$/i.test(v)) v = v.slice(0, 8);
+    out.push(`${k}=${v.slice(0, 40)}`);
+  }
+  return out.length ? out.join(" ") : "none";
 }
 
 /** A record id as the panel compares it: lower case, no braces; "" when it is not a GUID. */
@@ -2276,14 +2293,22 @@ let redockPending = false;
 
 function onModeChanged(data) {
   const p = VobizCifHost.parseEvent(data);
-  lastModeEventAt = Date.now();
-  report("mode-event", String(p && p.value != null ? p.value : "?"));
+  const value = String(p && p.value != null ? p.value : "?");
+  // Dynamics itself raises "docked" at start-up; only a change away from docked can be the agent's hand.
+  if (value !== "1") lastModeEventAt = Date.now();
+  report("mode-event", value);
   return Promise.resolve(true);
 }
 
+let lastSizeEvent = "";
+
 function onSizeChanged(data) {
   const p = VobizCifHost.parseEvent(data);
-  report("size-event", String(p && p.value != null ? p.value : "?"));
+  const value = String(p && p.value != null ? p.value : "?");
+  if (value !== lastSizeEvent) {
+    lastSizeEvent = value;
+    report("size-event", value);
+  }
   return Promise.resolve(true);
 }
 

@@ -123,6 +123,10 @@ describe("Copilot Service workspace (CIF 2.0) template contract", () => {
     // Only when getMode says 1 and no manual toggle happened in the last 5 s; never twice at once.
     expect(app).toMatch(/if \(drawn \|\| mode !== "1" \|\| redockPending \|\| Date\.now\(\) - lastModeEventAt < 5000\) return;/);
     expect(app).toMatch(/report\("redock", /);
+    // Dynamics raises "docked" (1) itself at start-up; only another value counts as the agent's own toggle.
+    expect(app).toMatch(/if \(value !== "1"\) lastModeEventAt = Date\.now\(\);/);
+    expect(app).toMatch(/if \(value !== lastSizeEvent\) \{\s*lastSizeEvent = value;\s*report\("size-event", value\);/);
+    expect(app).toMatch(/report\("env-keys", Object\.keys\(dynamics \|\| \{\}\)\.sort\(\)\.join\(","\)/);
   });
   it("spells out an error that has no readable message, so the log never says {}", () => {
     expect(app).toMatch(/function describeObject\(o\)/);
