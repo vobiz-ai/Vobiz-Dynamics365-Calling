@@ -108,10 +108,10 @@ describe("Copilot Service workspace (CIF 2.0) template contract", () => {
   it("starts exactly once", () => {
     expect(app.match(/^init\(\);$/gm)).toHaveLength(1);
   });
-  it("keeps the tab only when it can be sure: click-to-call on a record, or a call into a session the panel opened", () => {
-    // CIF 2.0's getEnvironment has no page fields and the session events skip hand-opened sessions (T-132, 2026-12-02).
-    expect(app).toMatch(/clicked: Boolean\(fromRecord\)/);
-    expect(app).toMatch(/if \(call\.clicked && call\.contact\) \{[\s\S]{0,200}?report\("call-pop", `kept the /);
+  it("keeps the tab only for a call into its own focused session; every other call opens its own session", () => {
+    // Dynamics hides a provider's panel (mode 2) while a hand-opened session has focus and re-hides it within a
+    // second of any dock request (2026-12-02), so the call controls are visible only in the panel's own sessions.
+    expect(app).not.toMatch(/call\.clicked|clicked: Boolean/);
     expect(app).toMatch(/async function focusedOwnRecord\(\) \{[\s\S]{0,200}?await cif\.getFocusedSession\(\)/);
     expect(app).toMatch(/function popForCall\(call\) \{[\s\S]{0,400}?focusedOwnRecord\(\)\.then\(shown => \{/);
     expect(app).toMatch(/if \(isCallers\(shown, call\.contact\)\) \{[\s\S]{0,300}?report\("call-pop", `kept the open/);
@@ -126,6 +126,7 @@ describe("Copilot Service workspace (CIF 2.0) template contract", () => {
     // Only when getMode says 1 and no manual toggle happened in the last 5 s; never twice at once.
     expect(app).toMatch(/if \(drawn \|\| mode !== "1" \|\| redockPending \|\| Date\.now\(\) - lastModeEventAt < 5000\) return;/);
     expect(app).toMatch(/report\("redock", /);
+    expect(app).toMatch(/if \(Date\.now\(\) - watchStartedAt < 5000\) return;/);
     // Dynamics raises "docked" (1) itself at start-up; only another value counts as the agent's own toggle.
     expect(app).toMatch(/if \(value !== "1"\) lastModeEventAt = Date\.now\(\);/);
     expect(app).toMatch(/if \(value !== lastSizeEvent\) \{\s*lastSizeEvent = value;\s*report\("size-event", value\);/);

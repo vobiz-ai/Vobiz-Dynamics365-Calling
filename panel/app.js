@@ -1342,7 +1342,7 @@ async function placeCall(raw, fromRecord = null) {
     return;
   }
 
-  const call = newCall({ direction: "outbound", number, recorded: wantsRecording(), contact: fromRecord, clicked: Boolean(fromRecord) });
+  const call = newCall({ direction: "outbound", number, recorded: wantsRecording(), contact: fromRecord });
   activeCall = call;
   refreshDialState();
   setHangupVisible(true);
@@ -1731,7 +1731,7 @@ function startSipUA(line, displayName) {
     // No space in the User-Agent, deliberately: Vobiz stores it and later
     // interpolates it into a gateway URI, where JsSIP's default "JsSIP 3.10.1"
     // breaks the URI and the INVITE is dropped.
-    user_agent: "VobizDynamics365Calling/0.2.8",
+    user_agent: "VobizDynamics365Calling/0.2.9",
     // Vobiz's media server rejects JsSIP's default session-timer proposal with
     // "422 Session Interval Too Small", which surfaces as the opaque cause "SIP
     // Failure Code" and writes no CDR. Vobiz's own SDK sets this same flag.
@@ -2234,25 +2234,22 @@ function isCallers(shown, contact) {
 }
 
 /**
- * Where the agent lands when a call connects. Multisession, the owner's
- * choice (2026-12-02): no new tab when the agent is already on the caller's
- * record. The panel can be sure of that in two cases only: the agent clicked
- * the number on the record itself, or the focused session is one this panel
- * created for that record (a call back from someone just talked to). Any
- * other call opens a session built from the Vobiz template, anchored on the
- * caller's record (or on search when no record matched), which Dynamics
- * opens as a tab; a record the agent opened by hand therefore gets a second
- * tab, because Dynamics does not tell providers about such sessions. When no
- * session can be created (ten is the limit), the record itself.
+ * Where the agent lands when a call connects. Multisession: Dynamics shows a
+ * provider's panel on Home and in the sessions that provider created, and
+ * hides it (mode 2, enforced within a second of any attempt to dock) while a
+ * session the agent opened by hand has focus (tested 2026-12-02). So a call
+ * keeps the current tab only when the focused session is this panel's own
+ * and anchored on the caller's record (a call back from someone just talked
+ * to; getFocusedSession answers only for the provider's sessions). Every
+ * other call, click-to-call from a hand-opened record included, opens a
+ * session built from the Vobiz template, anchored on the caller's record (or
+ * on search when no record matched): the one place the agent can see the
+ * call controls. A record opened by hand therefore gets a second tab. When
+ * no session can be created (ten is the limit), the record itself.
  */
 function popForCall(call) {
   if (!cifV2) { if (call.contact) openContact(call.contact); return; }
   const seen = `navs=${navCount} switches=${switchCount}`;
-  if (call.clicked && call.contact) {
-    console.info(`[Vobiz] click-to-call on the ${call.contact.type}; no new session`);
-    report("call-pop", `kept the ${call.contact.type} the agent clicked on; ${seen}`);
-    return;
-  }
   focusedOwnRecord().then(shown => {
     if (isCallers(shown, call.contact)) {
       console.info(`[Vobiz] the caller's ${call.contact.type} is the focused session; no new session`);
@@ -2279,13 +2276,15 @@ function popForCall(call) {
 }
 
 /**
- * Whether Dynamics is actually drawing this panel. getMode answers 0 or 1
- * only, and on 2026-12-02 it answered 1 (docked) on four loads in a row while
- * nothing was on screen (a session the agent had opened by hand was being
- * restored). The frame itself cannot lie: a hidden iframe has no size. Every
- * change is reported with the page on screen, and when Dynamics says docked
- * while the frame has no size, the panel asks to be docked once more, unless
- * the agent just toggled it by hand (onmodechanged).
+ * Whether Dynamics is drawing this panel. getMode answers 0 (minimized), 1
+ * (docked) or, despite its documentation, 2 (hidden): Dynamics sets 2 itself
+ * while a session that is not this panel's has focus, and flips any dock
+ * request back within a second, so mode 2 is left alone. The frame's own
+ * size catches the other case, a frame of no size while Dynamics says
+ * docked, and then the panel asks to be docked once more, unless the agent
+ * just toggled it by hand (onmodechanged) or the panel started seconds ago
+ * (the frame has no size for a moment at start-up). Every change goes to the
+ * log with what the panel knows about the focused session.
  */
 let lastWatch = "";
 let lastModeEventAt = 0;
@@ -2320,8 +2319,11 @@ function frameSize() {
   return `${window.innerWidth}x${window.innerHeight}`;
 }
 
+let watchStartedAt = 0;
+
 function startPanelWatch() {
   if (!cifV2) return;
+  watchStartedAt = Date.now();
   window.addEventListener("resize", () => { watchPanel(); });
   setInterval(watchPanel, 2000);
   watchPanel();
@@ -2331,12 +2333,14 @@ async function watchPanel() {
   const drawn = frameDrawn();
   let mode = "?";
   try { mode = String(await cif.getMode()).replace(/"/g, ""); } catch { mode = "error"; }
+  // Mode 2 = hidden by Dynamics on purpose (a session that is not this panel's has focus); left alone.
   const state = `drawn=${drawn} size=${frameSize()} mode=${mode} vis=${document.visibilityState}`;
   if (state === lastWatch) return;
   lastWatch = state;
   await focusedOwnRecord();
   report("watch", `${state} ${screenNote}`);
   if (drawn || mode !== "1" || redockPending || Date.now() - lastModeEventAt < 5000) return;
+  if (Date.now() - watchStartedAt < 5000) return;
   redockPending = true;
   setTimeout(async () => {
     let result;

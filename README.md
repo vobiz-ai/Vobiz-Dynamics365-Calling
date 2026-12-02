@@ -52,11 +52,12 @@ org with one channel provider, repeated when a session closes) and, only if that
 with several providers has no panel on its Home tab), opens an idle session from the template
 `vobiz_phone_session` (anchored on the contact list) where the agent signs in and dials. Microsoft's
 library takes plain objects for `createSession` and `notifyEvent` (its reference and sample pass
-objects; a JSON string is rejected). No new tab when the agent is already on the caller's record, as far as the
-panel can know it: a click-to-call on the record itself, or a call whose caller anchors the focused session
-this panel created (`getFocusedSession` answers only for the provider's own sessions). Any other call opens
-its own session, so a record the agent opened by hand gets a second tab: in Copilot Service workspace
-`getEnvironment` carries no page fields and the session events skip sessions the provider did not create. The panel also
+objects; a JSON string is rejected). Dynamics shows a provider's panel on Home and in the sessions that provider
+created, and hides it (mode 2, re-applied within a second of any dock request) while a session the agent
+opened by hand has focus. So a call keeps the current tab only when the focused session is the panel's own
+and anchored on the caller (`getFocusedSession` answers only for the provider's sessions); every other
+call, click-to-call from a hand-opened record included, opens the panel's own session, the one place the
+call controls can be seen. A record opened by hand therefore gets a second tab. The panel also
 watches whether Dynamics is drawing its frame (a hidden iframe has no size) and asks to be docked again
 when `getMode` says docked while nothing is drawn; every change goes to the log as `watch`/`redock`. An incoming call raises the toast template `vobiz_incoming_call` (Accept answers,
 Decline declines), and a call opens a session from `vobiz_call_session` (anchored on the caller's record)

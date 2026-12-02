@@ -1,6 +1,6 @@
 {
   "name": "vobiz-dynamics365-calling",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "description": "Vobiz Calling for Microsoft Dynamics 365: the phone panel and its calling backend (Channel Integration Framework 1.0 and 2.0)",
   "private": true,
   "license": "MIT",
