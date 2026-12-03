@@ -199,7 +199,7 @@ async function initInsideDynamics() {
   }
   cifV2 = typeof cif.createSession === "function" && typeof cif.notifyEvent === "function";
   console.info(`[Vobiz] Channel Integration Framework ${cifV2 ? "2.0 (multisession)" : "1.0"} from ${org}`);
-  report("library", `${cifV2 ? "2.0" : "1.0"} createSession=${typeof cif.createSession} notifyEvent=${typeof cif.notifyEvent} setMode=${typeof cif.setMode}`);
+  report("library", `${cifV2 ? "2.0" : "1.0"} createSession=${typeof cif.createSession} notifyEvent=${typeof cif.notifyEvent} setMode=${typeof cif.setMode} requestFocusSession=${typeof cif.requestFocusSession} getAllSessions=${typeof cif.getAllSessions}`);
 
   agent = await whoAmI();
   report("agent", agent ? "known" : "unknown");
@@ -217,6 +217,7 @@ async function initInsideDynamics() {
     cif.addHandler("onSessionSwitched", onSessionSwitched);
     cif.addHandler("onmodechanged", onModeChanged);
     cif.addHandler("onsizechanged", onSizeChanged);
+    restoreOwnSessions();
     showPanelV2().then(startPanelWatch);
   }
   on("dialbtn", "click", onDialButtonClick);
@@ -1731,7 +1732,7 @@ function startSipUA(line, displayName) {
     // No space in the User-Agent, deliberately: Vobiz stores it and later
     // interpolates it into a gateway URI, where JsSIP's default "JsSIP 3.10.1"
     // breaks the URI and the INVITE is dropped.
-    user_agent: "VobizDynamics365Calling/0.2.11",
+    user_agent: "VobizDynamics365Calling/0.2.12",
     // Vobiz's media server rejects JsSIP's default session-timer proposal with
     // "422 Session Interval Too Small", which surfaces as the opaque cause "SIP
     // Failure Code" and writes no CDR. Vobiz's own SDK sets this same flag.
@@ -2260,23 +2261,111 @@ function popForCall(call) {
       report("call-pop", `kept the open ${call.contact.type} session; ${seen}`);
       return undefined;
     }
-    const templateName = call.contact ? V2_TEMPLATES.session : V2_TEMPLATES.sessionUnknown;
-    const input = { templateName, templateParameters: templateParameters(call) };
-    return cif.canCreateSession().then(ok => {
-      if (ok !== true && ok !== "true") throw new Error("no more sessions can be opened");
-      return cif.createSession(input);
-    }).then(sessionId => {
-      call.sessionId = String(sessionId || "").replace(/"/g, "");
-      const anchor = call.contact ? { type: String(call.contact.type || "").toLowerCase(), id: recordId(call.contact.id) } : { type: "", id: "" };
-      if (call.sessionId) ourSessions.set(call.sessionId, anchor);
-      console.info(`[Vobiz] opened session ${call.sessionId} for the call`);
-      report("call-pop", `opened ${templateName}; ${screenNote}; ${seen}`);
+    // The caller's own session is open but not in front (a repeat caller): mark
+    // it rather than open a second one (tester's choice, 2026-12-03). Dynamics
+    // has no call that switches the agent there; its indicator asks them to.
+    const existing = ownSessionFor(call.contact);
+    if (!existing) return openSessionFor(call, seen);
+    return markSession(existing).then(marked => {
+      if (marked) {
+        call.sessionId = existing;
+        console.info(`[Vobiz] marked the caller's open session ${existing}; no new session`);
+        report("call-pop", `marked the caller's open ${call.contact.type} session; ${screenNote}; ${seen}`);
+        return undefined;
+      }
+      ourSessions.delete(existing);
+      return openSessionFor(call, seen);
     });
   }).catch(err => {
     console.warn("[Vobiz] could not open a session for the call, opening the record instead:", crmSays(err));
     report("call-session-error", crmSays(err));
     if (call.contact) openContact(call.contact);
   });
+}
+
+/** A session built from the Vobiz template, anchored on the caller's record (or on search when none matched). */
+function openSessionFor(call, seen) {
+  const templateName = call.contact ? V2_TEMPLATES.session : V2_TEMPLATES.sessionUnknown;
+  const input = { templateName, templateParameters: templateParameters(call) };
+  return cif.canCreateSession().then(ok => {
+    if (ok !== true && ok !== "true") throw new Error("no more sessions can be opened");
+    return cif.createSession(input);
+  }).then(sessionId => {
+    call.sessionId = String(sessionId || "").replace(/"/g, "");
+    const anchor = call.contact ? { type: String(call.contact.type || "").toLowerCase(), id: recordId(call.contact.id) } : { type: "", id: "" };
+    if (call.sessionId) ourSessions.set(call.sessionId, anchor);
+    console.info(`[Vobiz] opened session ${call.sessionId} for the call`);
+    report("call-pop", `opened ${templateName}; ${screenNote}; ${seen}`);
+  });
+}
+
+/** The newest of this panel's open sessions anchored on the contact's record, else null. */
+function ownSessionFor(contact) {
+  if (!contact || !recordId(contact.id)) return null;
+  let found = null;
+  for (const [id, anchor] of ourSessions) if (id !== homeSessionId && isCallers(anchor, contact)) found = id;
+  return found;
+}
+
+/**
+ * Dynamics' notification indicator on one of this panel's sessions. CIF 2.0's
+ * requestFocusSession "shows a notification indicator on the session … if the
+ * session belongs to the channel provider"; it does not switch sessions.
+ * False when Dynamics refuses, say for a session closed meanwhile.
+ */
+function markSession(sessionId) {
+  if (typeof cif.requestFocusSession !== "function") return Promise.resolve(false);
+  let r;
+  try { r = cif.requestFocusSession(sessionId); } catch (err) { r = Promise.reject(err); }
+  return Promise.resolve(r).then(() => true).catch(err => {
+    console.warn(`[Vobiz] Dynamics would not mark session ${sessionId}:`, crmSays(err));
+    report("mark-error", crmSays(err));
+    return false;
+  });
+}
+
+/**
+ * After a reload Dynamics restores the sessions, but this panel's memory of
+ * which were its own went with the page. CIF 2.0 lists the provider's sessions
+ * still open (getAllSessions) and each one's context (getSession), which for
+ * a session built from the Vobiz template should carry the parameters it was
+ * created with, the anchor record among them. Best effort: what Dynamics
+ * answers is logged, and a session whose record is not in its context is
+ * remembered without one.
+ */
+async function restoreOwnSessions() {
+  if (!cifV2 || typeof cif.getAllSessions !== "function") return;
+  try {
+    let ids = await cif.getAllSessions();
+    if (typeof ids === "string") { try { ids = JSON.parse(ids); } catch { ids = []; } }
+    if (ids && !Array.isArray(ids) && Array.isArray(ids.value)) ids = ids.value;
+    if (!Array.isArray(ids)) ids = [];
+    let restored = 0;
+    let keys = "";
+    for (const raw of ids) {
+      const id = String(raw || "").replace(/"/g, "");
+      if (!id || ourSessions.has(id)) continue;
+      const ctx = await sessionContext(id);
+      if (!keys) keys = Object.keys(ctx).sort().join(",").slice(0, 200);
+      ourSessions.set(id, { type: String(ctx.entityName || "").toLowerCase(), id: recordId(ctx.entityId) });
+      restored++;
+    }
+    report("sessions", `restored ${restored} of ${ids.length} listed; context keys: ${keys || "none"}`);
+  } catch (err) {
+    report("sessions-error", crmSays(err));
+  }
+}
+
+/** The context a session of ours was created with, as an object; {} when Dynamics gives none. */
+async function sessionContext(id) {
+  if (typeof cif.getSession !== "function") return {};
+  let s = await cif.getSession(id);
+  if (typeof s === "string") { try { s = JSON.parse(s); } catch { return {}; } }
+  if (s && s.value && typeof s.value === "object") s = s.value;
+  let ctx = s && s.context;
+  if (typeof ctx === "string") { try { ctx = JSON.parse(ctx); } catch { ctx = {}; } }
+  if (ctx && ctx.templateParameters && typeof ctx.templateParameters === "object") ctx = { ...ctx, ...ctx.templateParameters };
+  return ctx && typeof ctx === "object" ? ctx : {};
 }
 
 /**

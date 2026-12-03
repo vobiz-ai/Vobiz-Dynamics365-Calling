@@ -47,7 +47,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
-const VERSION = "0.2.11";
+const VERSION = "0.2.12";
 
 /* ------------------------------------------------------------------ *
  * Configuration

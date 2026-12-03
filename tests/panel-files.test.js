@@ -119,6 +119,17 @@ describe("Copilot Service workspace (CIF 2.0) template contract", () => {
     expect(app).toMatch(/if \(id\) ourSessions\.delete\(id\);/);
     expect(app).not.toMatch(/shownRecord|recordOnScreen|pageFields/);
   });
+  it("marks the caller's open session instead of opening a second one, and re-learns its sessions after a reload", () => {
+    // Tester's choice 2026-12-03. CIF 2.0's requestFocusSession only shows an indicator on a provider's session,
+    // so the agent is asked to switch, never switched; getAllSessions + getSession rebuild the map after a reload.
+    expect(app).toMatch(/const existing = ownSessionFor\(call\.contact\);\s*if \(!existing\) return openSessionFor\(call, seen\);/);
+    expect(app).toMatch(/report\("call-pop", `marked the caller's open \$\{call\.contact\.type\} session;/);
+    expect(app).toMatch(/if \(typeof cif\.requestFocusSession !== "function"\) return Promise\.resolve\(false\);/);
+    expect(app).toMatch(/ourSessions\.delete\(existing\);\s*return openSessionFor\(call, seen\);/);
+    expect(app).toMatch(/for \(const \[id, anchor\] of ourSessions\) if \(id !== homeSessionId && isCallers\(anchor, contact\)\) found = id;/);
+    expect(app).toMatch(/async function restoreOwnSessions\(\) \{[\s\S]{0,200}?await cif\.getAllSessions\(\)/);
+    expect(app).toMatch(/restoreOwnSessions\(\);\s*showPanelV2\(\)\.then\(startPanelWatch\);/);
+  });
   it("watches whether its frame is drawn and re-docks once when Dynamics says docked but draws nothing", () => {
     expect(app).toMatch(/cif\.addHandler\("onmodechanged", onModeChanged\);\s*cif\.addHandler\("onsizechanged", onSizeChanged\);/);
     expect(app).toMatch(/setInterval\(watchPanel, 2000\);/);
