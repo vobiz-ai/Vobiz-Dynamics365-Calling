@@ -129,6 +129,10 @@ describe("Copilot Service workspace (CIF 2.0) template contract", () => {
     expect(app).toMatch(/for \(const \[id, anchor\] of ourSessions\) if \(id !== homeSessionId && isCallers\(anchor, contact\)\) found = id;/);
     expect(app).toMatch(/async function restoreOwnSessions\(\) \{[\s\S]{0,200}?await cif\.getAllSessions\(\)/);
     expect(app).toMatch(/restoreOwnSessions\(\);\s*showPanelV2\(\)\.then\(startPanelWatch\);/);
+    // The log tells an empty answer from an unexpected one: the raw shape of getAllSessions and of the first getSession.
+    expect(app).toMatch(/const answer = shapeOf\(ids\);/);
+    expect(app).toMatch(/restored \$\{restored\} of \$\{ids\.length\} listed; answer \$\{answer\}; context keys:/);
+    expect(app).toMatch(/if \(!lastSessionShape\) lastSessionShape = shapeOf\(s\);/);
   });
   it("watches whether its frame is drawn and re-docks once when Dynamics says docked but draws nothing", () => {
     expect(app).toMatch(/cif\.addHandler\("onmodechanged", onModeChanged\);\s*cif\.addHandler\("onsizechanged", onSizeChanged\);/);

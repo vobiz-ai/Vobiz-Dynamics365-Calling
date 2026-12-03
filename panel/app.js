@@ -1732,7 +1732,7 @@ function startSipUA(line, displayName) {
     // No space in the User-Agent, deliberately: Vobiz stores it and later
     // interpolates it into a gateway URI, where JsSIP's default "JsSIP 3.10.1"
     // breaks the URI and the INVITE is dropped.
-    user_agent: "VobizDynamics365Calling/0.2.12",
+    user_agent: "VobizDynamics365Calling/0.2.13",
     // Vobiz's media server rejects JsSIP's default session-timer proposal with
     // "422 Session Interval Too Small", which surfaces as the opaque cause "SIP
     // Failure Code" and writes no CDR. Vobiz's own SDK sets this same flag.
@@ -2337,11 +2337,13 @@ async function restoreOwnSessions() {
   if (!cifV2 || typeof cif.getAllSessions !== "function") return;
   try {
     let ids = await cif.getAllSessions();
+    const answer = shapeOf(ids);
     if (typeof ids === "string") { try { ids = JSON.parse(ids); } catch { ids = []; } }
     if (ids && !Array.isArray(ids) && Array.isArray(ids.value)) ids = ids.value;
     if (!Array.isArray(ids)) ids = [];
     let restored = 0;
     let keys = "";
+    lastSessionShape = "";
     for (const raw of ids) {
       const id = String(raw || "").replace(/"/g, "");
       if (!id || ourSessions.has(id)) continue;
@@ -2350,16 +2352,27 @@ async function restoreOwnSessions() {
       ourSessions.set(id, { type: String(ctx.entityName || "").toLowerCase(), id: recordId(ctx.entityId) });
       restored++;
     }
-    report("sessions", `restored ${restored} of ${ids.length} listed; context keys: ${keys || "none"}`);
+    report("sessions", `restored ${restored} of ${ids.length} listed; answer ${answer}; context keys: ${keys || "none"}; session ${lastSessionShape || "not read"}`);
   } catch (err) {
     report("sessions-error", crmSays(err));
   }
 }
 
+/** What Dynamics answered, for the log: its type and its first characters (session ids and template names, no record data). */
+function shapeOf(value) {
+  let text = "";
+  try { text = typeof value === "string" ? value : JSON.stringify(value); } catch { text = String(value); }
+  const kind = Array.isArray(value) ? `array[${value.length}]` : typeof value;
+  return `${kind} ${String(text == null ? "" : text).replace(/\s+/g, " ").slice(0, 160)}`.trim();
+}
+
+let lastSessionShape = "";
+
 /** The context a session of ours was created with, as an object; {} when Dynamics gives none. */
 async function sessionContext(id) {
   if (typeof cif.getSession !== "function") return {};
   let s = await cif.getSession(id);
+  if (!lastSessionShape) lastSessionShape = shapeOf(s);
   if (typeof s === "string") { try { s = JSON.parse(s); } catch { return {}; } }
   if (s && s.value && typeof s.value === "object") s = s.value;
   let ctx = s && s.context;
