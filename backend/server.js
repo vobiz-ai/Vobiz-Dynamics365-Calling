@@ -47,7 +47,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
-const VERSION = "0.2.10";
+const VERSION = "0.2.11";
 
 /* ------------------------------------------------------------------ *
  * Configuration
@@ -1886,8 +1886,10 @@ function handleDialEvent(cfg, req, res, url, raw) {
     const leg = sipUserOf(field(body, "DialBLegTo")) || null;
     const connected = action === "connected";
     if (connected || action === "answer" || field(body, "Event") === "DialAnswer") {
+      const before = `${inbound.state}/${inbound.answeredBy || ""}`;
       markInboundAnswered(inbound, leg, { definite: connected });
-      log(`inbound ${inbound.id} answered by ${inbound.answeredBy || "a panel"}`);
+      // Vobiz posts one DialAnswer twice (seen 2026-12-03): a line per fact, not per post.
+      if (`${inbound.state}/${inbound.answeredBy || ""}` !== before) log(`inbound ${inbound.id} answered by ${inbound.answeredBy || "a panel"}`);
     }
     return sendXml(res, EMPTY);
   }

@@ -135,9 +135,14 @@ describe("Copilot Service workspace (CIF 2.0) template contract", () => {
   it("heals Dynamics' restore quirk: a hide right after start is docked again, then the phone session opens", () => {
     expect(app).toMatch(/considerHeal\(mode\);/);
     expect(app).toMatch(/if \(healState !== "idle" \|\| mode !== "2"\) return;\s*if \(Date\.now\(\) - watchStartedAt > HEAL_WINDOW_MS\) return;/);
-    expect(app).toMatch(/const HEAL_DELAYS_MS = \[6000, 10000, 20000\];/);
+    expect(app).toMatch(/const HEAL_DELAYS_MS = \[3000, 7000, 15000\];/);
     expect(app).toMatch(/report\("heal", `try \$\{healTries\}: setMode\(1\)/);
     expect(app).toMatch(/report\("heal", "Dynamics keeps the panel hidden; opening the phone session"\);\s*await openHomeSession\(\);/);
+  });
+  it("does not log Dynamics' rejection of a toast this panel took down itself as an error", () => {
+    // Answering from the panel's banner cancels the Dynamics toast; Dynamics then rejects the pending
+    // notifyEvent with "Notification cancelled on request" (seen 2026-12-03). Expected, so not reported.
+    expect(app).toMatch(/\}\)\.catch\(err => \{[\s\S]{0,400}?if \(call\.toast\.done\) return;\s*console\.warn\("\[Vobiz\] Dynamics could not show the incoming-call toast:"/);
   });
   it("spells out an error that has no readable message, so the log never says {}", () => {
     expect(app).toMatch(/function describeObject\(o\)/);

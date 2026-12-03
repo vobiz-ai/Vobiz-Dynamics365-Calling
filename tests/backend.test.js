@@ -1187,6 +1187,16 @@ describe("inbound calls", () => {
     expect((await outcome(two.token, ref)).json.byYou).toBe(false);
   });
 
+  it("logs an answer once however many times Vobiz posts the same DialAnswer", async () => {
+    // Vobiz posted one answer's DialAnswer twice within a second (2026-12-03).
+    const { one } = await agents();
+    const ref = refOf((await callIn()).text);
+    await dialEvent(ref, { Event: "DialAnswer", DialAction: "answer", DialBLegTo: legOf(one) });
+    await dialEvent(ref, { Event: "DialAnswer", DialAction: "answer", DialBLegTo: legOf(one) });
+    expect(logs.join("\n").match(new RegExp(`inbound ${ref} answered by `, "g"))).toHaveLength(1);
+    expect((await outcome(one.token, ref)).json).toEqual({ state: "answered", byYou: true });
+  });
+
   it("ignore Dial events for calls they never rang, events that are not an answer, and identities they did not ring", async () => {
     const { one } = await agents();
     expect((await hook("/dial-event", { Event: "DialAnswer" }, { token: tokenOf(A), query: `call=${"0".repeat(32)}` })).status).toBe(200);

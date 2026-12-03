@@ -1731,7 +1731,7 @@ function startSipUA(line, displayName) {
     // No space in the User-Agent, deliberately: Vobiz stores it and later
     // interpolates it into a gateway URI, where JsSIP's default "JsSIP 3.10.1"
     // breaks the URI and the INVITE is dropped.
-    user_agent: "VobizDynamics365Calling/0.2.10",
+    user_agent: "VobizDynamics365Calling/0.2.11",
     // Vobiz's media server rejects JsSIP's default session-timer proposal with
     // "422 Session Interval Too Small", which surfaces as the opaque cause "SIP
     // Failure Code" and writes no CDR. Vobiz's own SDK sets this same flag.
@@ -2151,6 +2151,10 @@ function raiseIncomingToast(call) {
       // Timeout, or a queue refusal: the panel's banner is still ringing.
     });
   }).catch(err => {
+    // Taken down by this panel itself (answered from its banner, declined or
+    // withdrawn): Dynamics then rejects the pending toast with "Notification
+    // cancelled on request", which is no error.
+    if (call.toast.done) return;
     console.warn("[Vobiz] Dynamics could not show the incoming-call toast:", crmSays(err));
     report("toast-error", crmSays(err));
   });
@@ -2375,7 +2379,7 @@ async function watchPanel() {
 let healState = "idle";
 let healTries = 0;
 const HEAL_WINDOW_MS = 15000;
-const HEAL_DELAYS_MS = [6000, 10000, 20000];
+const HEAL_DELAYS_MS = [3000, 7000, 15000];
 
 function considerHeal(mode) {
   if (healState !== "idle" || mode !== "2") return;
