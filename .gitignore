@@ -7,3 +7,7 @@ data/
 coverage/
 .DS_Store
 Thumbs.db
+
+# Package Deployer build output
+package/bin/
+package/obj/
