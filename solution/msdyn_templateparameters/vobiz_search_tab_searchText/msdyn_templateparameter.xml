@@ -1,0 +1,12 @@
+<msdyn_templateparameter msdyn_uniquename="vobiz_search_tab_searchText">
+  <iscustomizable>1</iscustomizable>
+  <msdyn_applicationtabtemplateid>
+    <msdyn_uniquename>vobiz_search_tab</msdyn_uniquename>
+  </msdyn_applicationtabtemplateid>
+  <msdyn_name default="searchText">
+    <label description="searchText" languagecode="1033" />
+  </msdyn_name>
+  <msdyn_value>{number}</msdyn_value>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</msdyn_templateparameter>

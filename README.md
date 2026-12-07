@@ -73,6 +73,16 @@ Third party voice channel provider (same Channel URL, outbound Yes, API version 
 profile that lists the provider and the agents. Microsoft's stated prerequisites for this slot are a
 Customer Service Enterprise licence per user and the Customer Service Representative role.
 
+**Shipped as a solution.** Those records ship as the managed Dataverse solution `VobizCallingforDynamics365`
+(publisher `vobiz`, prefix `vobiz`, 27 objects: the provider, the toast template and its `Number` field, the
+three session templates, the three application tab templates with their parameters, and the experience
+profile `Vobiz agents` with no users). An admin imports the managed zip (Solutions → Import), adds the agents
+to the profile, and every agent signs out of Dynamics and back in; a refresh is not enough. The unmanaged
+export of the same version is checked in under `solution/` so the templates can be diffed and the zips
+rebuilt. To change a record: import the unmanaged zip in a dev org, edit, export both managed and unmanaged,
+and replace `solution/`. The profile's app extensions make the import depend on Microsoft's Copilot Service
+workspace solutions, which the Copilot Service workspace app brings with it.
+
 **Sales Hub and Customer Service Hub (CIF 1.0).** Provider record (Channel Integration Framework app → New): Channel URL
 `https://integrations.vobiz.ai/dynamics/`, Enable Outbound Communication Yes, API Version 1.0, the apps
 it should show in (Sales Hub, Customer Service Hub), the roles that may see it. The page finds the org

@@ -1,0 +1,29 @@
+<msdyn_notificationtemplate msdyn_uniquename="vobiz_incoming_call">
+  <iscustomizable>1</iscustomizable>
+  <msdyn_acceptbuttontext default="Accept">
+    <label description="Accept" languagecode="1033" />
+  </msdyn_acceptbuttontext>
+  <msdyn_autoacceptnotification>0</msdyn_autoacceptnotification>
+  <msdyn_autopopupsession>0</msdyn_autopopupsession>
+  <msdyn_desktopnotificationmode>509180001</msdyn_desktopnotificationmode>
+  <msdyn_icon default="/webresources/msdyn_chat_icon_zfp.svg">
+    <label description="/webresources/msdyn_chat_icon_zfp.svg" languagecode="1033" />
+  </msdyn_icon>
+  <msdyn_name default="Vobiz incoming call">
+    <label description="Vobiz incoming call" languagecode="1033" />
+  </msdyn_name>
+  <msdyn_rejectbuttontext default="Decline">
+    <label description="Decline" languagecode="1033" />
+  </msdyn_rejectbuttontext>
+  <msdyn_showrejectbutton>1</msdyn_showrejectbutton>
+  <msdyn_showtimeout>1</msdyn_showtimeout>
+  <msdyn_suppressnotificationpopup>0</msdyn_suppressnotificationpopup>
+  <msdyn_theme>509180000</msdyn_theme>
+  <msdyn_timeout>40</msdyn_timeout>
+  <msdyn_title default="{callerName}">
+    <label description="{callerName}" languagecode="1033" />
+  </msdyn_title>
+  <msdyn_useMultiLineandMultiField>0</msdyn_useMultiLineandMultiField>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</msdyn_notificationtemplate>

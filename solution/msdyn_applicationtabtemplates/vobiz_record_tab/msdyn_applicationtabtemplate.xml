@@ -1,0 +1,14 @@
+<msdyn_applicationtabtemplate msdyn_uniquename="vobiz_record_tab">
+  <iscustomizable>1</iscustomizable>
+  <msdyn_name default="Vobiz customer record">
+    <label description="Vobiz customer record" languagecode="1033" />
+  </msdyn_name>
+  <msdyn_pagetype>509180001</msdyn_pagetype>
+  <msdyn_pinned>0</msdyn_pinned>
+  <msdyn_templateparameters>{"createFromEntity":{"value":null},"validateRecord":{"value":null},"data":{"value":null},"entityId":{"value":"{entityId}"},"entityName":{"value":"{entityName}"},"formId":{"value":null},"processId":{"value":null},"relationship":{"value":null},"selectedStageId":{"value":null},"processInstanceId":{"value":null},"predictionContext":{"value":null},"predictFormOnInit":{"value":null}}</msdyn_templateparameters>
+  <msdyn_title default="{recordTitle}">
+    <label description="{recordTitle}" languagecode="1033" />
+  </msdyn_title>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</msdyn_applicationtabtemplate>

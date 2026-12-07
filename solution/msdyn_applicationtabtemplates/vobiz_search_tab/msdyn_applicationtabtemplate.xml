@@ -1,0 +1,14 @@
+<msdyn_applicationtabtemplate msdyn_uniquename="vobiz_search_tab">
+  <iscustomizable>1</iscustomizable>
+  <msdyn_name default="Vobiz search">
+    <label description="Vobiz search" languagecode="1033" />
+  </msdyn_name>
+  <msdyn_pagetype>509180005</msdyn_pagetype>
+  <msdyn_pinned>0</msdyn_pinned>
+  <msdyn_templateparameters>{"searchText":{"value":"{number}"},"searchType":{"value":null}}</msdyn_templateparameters>
+  <msdyn_title default="Find the caller">
+    <label description="Find the caller" languagecode="1033" />
+  </msdyn_title>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</msdyn_applicationtabtemplate>

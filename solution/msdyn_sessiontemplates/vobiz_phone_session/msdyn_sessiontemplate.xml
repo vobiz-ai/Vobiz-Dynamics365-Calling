@@ -1,0 +1,19 @@
+<msdyn_sessiontemplate msdyn_uniquename="vobiz_phone_session">
+  <iscustomizable>1</iscustomizable>
+  <msdyn_anchortab>
+    <msdyn_uniquename>vobiz_contacts_tab</msdyn_uniquename>
+  </msdyn_anchortab>
+  <msdyn_enablebuildexpression>0</msdyn_enablebuildexpression>
+  <msdyn_enabletitlesync>0</msdyn_enabletitlesync>
+  <msdyn_name default="Vobiz phone">
+    <label description="Vobiz phone" languagecode="1033" />
+  </msdyn_name>
+  <msdyn_panelstate>162450002</msdyn_panelstate>
+  <msdyn_sessiontype>0</msdyn_sessiontype>
+  <msdyn_title default="Vobiz phone">
+    <label description="Vobiz phone" languagecode="1033" />
+  </msdyn_title>
+  <msdyn_type>0</msdyn_type>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</msdyn_sessiontemplate>

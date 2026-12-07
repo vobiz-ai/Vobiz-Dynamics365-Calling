@@ -1,0 +1,14 @@
+<msdyn_applicationtabtemplate msdyn_uniquename="vobiz_contacts_tab">
+  <iscustomizable>1</iscustomizable>
+  <msdyn_name default="Vobiz contacts">
+    <label description="Vobiz contacts" languagecode="1033" />
+  </msdyn_name>
+  <msdyn_pagetype>509180000</msdyn_pagetype>
+  <msdyn_pinned>0</msdyn_pinned>
+  <msdyn_templateparameters>{"entityName":{"value":"contact"},"viewId":{"value":null},"viewType":{"value":null}}</msdyn_templateparameters>
+  <msdyn_title default="Contacts">
+    <label description="Contacts" languagecode="1033" />
+  </msdyn_title>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</msdyn_applicationtabtemplate>

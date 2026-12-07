@@ -1,0 +1,14 @@
+<msdyn_channelprovider msdyn_uniquename="vobiz_workspace">
+  <iscustomizable>1</iscustomizable>
+  <msdyn_apiversion>162450000</msdyn_apiversion>
+  <msdyn_channelurl>https://integrations.vobiz.ai/dynamics/</msdyn_channelurl>
+  <msdyn_enableanalytics>0</msdyn_enableanalytics>
+  <msdyn_enableoutbound>1</msdyn_enableoutbound>
+  <msdyn_label default="Vobiz">
+    <label description="Vobiz" languagecode="1033" />
+  </msdyn_label>
+  <msdyn_name>Vobiz workspace</msdyn_name>
+  <msdyn_sortorder>1</msdyn_sortorder>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</msdyn_channelprovider>

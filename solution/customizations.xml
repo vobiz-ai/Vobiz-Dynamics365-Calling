@@ -1,0 +1,40 @@
+<ImportExportXml xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" OrganizationVersion="9.2.26103.149" OrganizationSchemaType="Full" CRMServerServiceabilityVersion="9.2.26113.00147">
+  <Entities></Entities>
+  <Roles></Roles>
+  <Workflows></Workflows>
+  <FieldSecurityProfiles></FieldSecurityProfiles>
+  <Templates />
+  <EntityMaps />
+  <EntityRelationships />
+  <OrganizationSettings />
+  <optionsets />
+  <CustomControls />
+  <EntityDataProviders />
+  <msdyn_appconfig_msdyn_channelproviderset>
+    <msdyn_appconfig_msdyn_channelprovider msdyn_appconfigurationid.msdyn_uniquename="vobiz_agents" msdyn_channelproviderid.msdyn_uniquename="vobiz_workspace">
+      <iscustomizable>1</iscustomizable>
+    </msdyn_appconfig_msdyn_channelprovider>
+  </msdyn_appconfig_msdyn_channelproviderset>
+  <msdyn_appconfiguration_applicationextensionset>
+    <msdyn_appconfiguration_applicationextension msdyn_appconfigurationid.msdyn_uniquename="vobiz_agents" msdyn_applicationextensionid.msdyn_uniquename="msdyn_CCaaSClientSDKLoader">
+      <iscustomizable>1</iscustomizable>
+    </msdyn_appconfiguration_applicationextension>
+    <msdyn_appconfiguration_applicationextension msdyn_appconfigurationid.msdyn_uniquename="vobiz_agents" msdyn_applicationextensionid.msdyn_uniquename="msdyn_CIFV2Loader">
+      <iscustomizable>1</iscustomizable>
+    </msdyn_appconfiguration_applicationextension>
+    <msdyn_appconfiguration_applicationextension msdyn_appconfigurationid.msdyn_uniquename="vobiz_agents" msdyn_applicationextensionid.msdyn_uniquename="msdyn_inbox_loader">
+      <iscustomizable>1</iscustomizable>
+    </msdyn_appconfiguration_applicationextension>
+    <msdyn_appconfiguration_applicationextension msdyn_appconfigurationid.msdyn_uniquename="vobiz_agents" msdyn_applicationextensionid.msdyn_uniquename="pp_loader">
+      <iscustomizable>1</iscustomizable>
+    </msdyn_appconfiguration_applicationextension>
+  </msdyn_appconfiguration_applicationextensionset>
+  <msdyn_notificationtemplate_notificationfieldset>
+    <msdyn_notificationtemplate_notificationfield msdyn_notificationfieldid.msdyn_uniquename="vobiz_number" msdyn_notificationtemplateid.msdyn_uniquename="vobiz_incoming_call">
+      <iscustomizable>1</iscustomizable>
+    </msdyn_notificationtemplate_notificationfield>
+  </msdyn_notificationtemplate_notificationfieldset>
+  <Languages>
+    <Language>1033</Language>
+  </Languages>
+</ImportExportXml>

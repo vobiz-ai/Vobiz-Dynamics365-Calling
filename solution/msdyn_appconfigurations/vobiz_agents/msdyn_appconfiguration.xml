@@ -1,0 +1,9 @@
+<msdyn_appconfiguration msdyn_uniquename="vobiz_agents">
+  <iscustomizable>1</iscustomizable>
+  <msdyn_appmoduleuniquename>CustomerServiceApps</msdyn_appmoduleuniquename>
+  <msdyn_name default="Vobiz agents">
+    <label description="Vobiz agents" languagecode="1033" />
+  </msdyn_name>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</msdyn_appconfiguration>

@@ -1,0 +1,107 @@
+<ImportExportXml version="9.2.26103.149" SolutionPackageVersion="9.2" languagecode="1033" generatedBy="CrmLive" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" OrganizationVersion="9.2.26103.149" OrganizationSchemaType="Full" CRMServerServiceabilityVersion="9.2.26113.00147">
+  <SolutionManifest>
+    <UniqueName>VobizCallingforDynamics365</UniqueName>
+    <LocalizedNames>
+      <LocalizedName description="Vobiz Calling for Dynamics 365" languagecode="1033" />
+    </LocalizedNames>
+    <Descriptions />
+    <Version>0.2.13.0</Version>
+    <Managed>0</Managed>
+    <Publisher>
+      <UniqueName>vobiz</UniqueName>
+      <LocalizedNames>
+        <LocalizedName description="Vobiz" languagecode="1033" />
+      </LocalizedNames>
+      <Descriptions />
+      <EMailAddress xsi:nil="true"></EMailAddress>
+      <SupportingWebsiteUrl xsi:nil="true"></SupportingWebsiteUrl>
+      <CustomizationPrefix>vobiz</CustomizationPrefix>
+      <CustomizationOptionValuePrefix>42074</CustomizationOptionValuePrefix>
+      <Addresses>
+        <Address>
+          <AddressNumber>1</AddressNumber>
+          <AddressTypeCode>1</AddressTypeCode>
+          <City xsi:nil="true"></City>
+          <County xsi:nil="true"></County>
+          <Country xsi:nil="true"></Country>
+          <Fax xsi:nil="true"></Fax>
+          <FreightTermsCode xsi:nil="true"></FreightTermsCode>
+          <ImportSequenceNumber xsi:nil="true"></ImportSequenceNumber>
+          <Latitude xsi:nil="true"></Latitude>
+          <Line1 xsi:nil="true"></Line1>
+          <Line2 xsi:nil="true"></Line2>
+          <Line3 xsi:nil="true"></Line3>
+          <Longitude xsi:nil="true"></Longitude>
+          <Name xsi:nil="true"></Name>
+          <PostalCode xsi:nil="true"></PostalCode>
+          <PostOfficeBox xsi:nil="true"></PostOfficeBox>
+          <PrimaryContactName xsi:nil="true"></PrimaryContactName>
+          <ShippingMethodCode>1</ShippingMethodCode>
+          <StateOrProvince xsi:nil="true"></StateOrProvince>
+          <Telephone1 xsi:nil="true"></Telephone1>
+          <Telephone2 xsi:nil="true"></Telephone2>
+          <Telephone3 xsi:nil="true"></Telephone3>
+          <TimeZoneRuleVersionNumber xsi:nil="true"></TimeZoneRuleVersionNumber>
+          <UPSZone xsi:nil="true"></UPSZone>
+          <UTCOffset xsi:nil="true"></UTCOffset>
+          <UTCConversionTimeZoneCode xsi:nil="true"></UTCConversionTimeZoneCode>
+        </Address>
+        <Address>
+          <AddressNumber>2</AddressNumber>
+          <AddressTypeCode>1</AddressTypeCode>
+          <City xsi:nil="true"></City>
+          <County xsi:nil="true"></County>
+          <Country xsi:nil="true"></Country>
+          <Fax xsi:nil="true"></Fax>
+          <FreightTermsCode xsi:nil="true"></FreightTermsCode>
+          <ImportSequenceNumber xsi:nil="true"></ImportSequenceNumber>
+          <Latitude xsi:nil="true"></Latitude>
+          <Line1 xsi:nil="true"></Line1>
+          <Line2 xsi:nil="true"></Line2>
+          <Line3 xsi:nil="true"></Line3>
+          <Longitude xsi:nil="true"></Longitude>
+          <Name xsi:nil="true"></Name>
+          <PostalCode xsi:nil="true"></PostalCode>
+          <PostOfficeBox xsi:nil="true"></PostOfficeBox>
+          <PrimaryContactName xsi:nil="true"></PrimaryContactName>
+          <ShippingMethodCode>1</ShippingMethodCode>
+          <StateOrProvince xsi:nil="true"></StateOrProvince>
+          <Telephone1 xsi:nil="true"></Telephone1>
+          <Telephone2 xsi:nil="true"></Telephone2>
+          <Telephone3 xsi:nil="true"></Telephone3>
+          <TimeZoneRuleVersionNumber xsi:nil="true"></TimeZoneRuleVersionNumber>
+          <UPSZone xsi:nil="true"></UPSZone>
+          <UTCOffset xsi:nil="true"></UTCOffset>
+          <UTCConversionTimeZoneCode xsi:nil="true"></UTCConversionTimeZoneCode>
+        </Address>
+      </Addresses>
+    </Publisher>
+    <RootComponents />
+    <MissingDependencies>
+      <MissingDependency>
+        <Required type="msdyn_applicationextension" displayName="msdyn_CCaaSClientSDKLoader" solution="msdyn_ContactCenterClientSolution (1.0.26094.1006)" id.msdyn_uniquename="msdyn_CCaaSClientSDKLoader">
+          <package appName="ChannelExperienceApps" version="1.0.26094.1006">msdyn_ChannelExperienceAppsAnchor (1.0.26094.1006)</package>
+        </Required>
+        <Dependent type="msdyn_appconfiguration_applicationextension" displayName="msdyn_appconfigurationid.msdyn_uniquename=vobiz_agents,msdyn_applicationextensionid.msdyn_uniquename=msdyn_CCaaSClientSDKLoader" id.msdyn_appconfigurationid.msdyn_uniquename="vobiz_agents" id.msdyn_applicationextensionid.msdyn_uniquename="msdyn_CCaaSClientSDKLoader" />
+      </MissingDependency>
+      <MissingDependency>
+        <Required type="msdyn_applicationextension" displayName="msdyn_CIFV2Loader" solution="msdyn_CIFrameworkPatch (9.2.26094.2000)" id.msdyn_uniquename="msdyn_CIFV2Loader">
+          <package appName="App profile manager" version="10.1.26094.1002">msdyn_AppProfileManagerAnchor (10.1.26094.1002)</package>
+        </Required>
+        <Dependent type="msdyn_appconfiguration_applicationextension" displayName="msdyn_appconfigurationid.msdyn_uniquename=vobiz_agents,msdyn_applicationextensionid.msdyn_uniquename=msdyn_CIFV2Loader" id.msdyn_appconfigurationid.msdyn_uniquename="vobiz_agents" id.msdyn_applicationextensionid.msdyn_uniquename="msdyn_CIFV2Loader" />
+      </MissingDependency>
+      <MissingDependency>
+        <Required type="msdyn_applicationextension" displayName="msdyn_inbox_loader" solution="msdyn_InboxSolution (1.0.26092.1001)" id.msdyn_uniquename="msdyn_inbox_loader">
+          <package appName="ServiceExtended" version="9.0.26102.2002">msdyn_ServiceExtendedAnchor (9.0.26102.2002)</package>
+        </Required>
+        <Dependent type="msdyn_appconfiguration_applicationextension" displayName="msdyn_appconfigurationid.msdyn_uniquename=vobiz_agents,msdyn_applicationextensionid.msdyn_uniquename=msdyn_inbox_loader" id.msdyn_appconfigurationid.msdyn_uniquename="vobiz_agents" id.msdyn_applicationextensionid.msdyn_uniquename="msdyn_inbox_loader" />
+      </MissingDependency>
+      <MissingDependency>
+        <Required type="msdyn_applicationextension" displayName="pp_loader" solution="msdyn_ProductivityPaneComponent (9.2.26102.2000)" id.msdyn_uniquename="pp_loader">
+          <package appName="ProductivityToolsComponent" version="9.2.26102.2000">AgentProductivityToolsAnchor (9.2.26102.2000)</package>
+        </Required>
+        <Dependent type="msdyn_appconfiguration_applicationextension" displayName="msdyn_appconfigurationid.msdyn_uniquename=vobiz_agents,msdyn_applicationextensionid.msdyn_uniquename=pp_loader" id.msdyn_appconfigurationid.msdyn_uniquename="vobiz_agents" id.msdyn_applicationextensionid.msdyn_uniquename="pp_loader" />
+      </MissingDependency>
+    </MissingDependencies>
+  </SolutionManifest>
+</ImportExportXml>

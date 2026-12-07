@@ -1,0 +1,14 @@
+<msdyn_notificationfield msdyn_uniquename="vobiz_number">
+  <iscustomizable>1</iscustomizable>
+  <msdyn_name default="Number">
+    <label description="Number" languagecode="1033" />
+  </msdyn_name>
+  <msdyn_title default="Number">
+    <label description="Number" languagecode="1033" />
+  </msdyn_title>
+  <msdyn_value default="{number}">
+    <label description="{number}" languagecode="1033" />
+  </msdyn_value>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</msdyn_notificationfield>

@@ -1,0 +1,19 @@
+<msdyn_sessiontemplate msdyn_uniquename="vobiz_call_session_unknown">
+  <iscustomizable>1</iscustomizable>
+  <msdyn_anchortab>
+    <msdyn_uniquename>vobiz_search_tab</msdyn_uniquename>
+  </msdyn_anchortab>
+  <msdyn_enablebuildexpression>0</msdyn_enablebuildexpression>
+  <msdyn_enabletitlesync>0</msdyn_enabletitlesync>
+  <msdyn_name default="Vobiz call unknown caller">
+    <label description="Vobiz call unknown caller" languagecode="1033" />
+  </msdyn_name>
+  <msdyn_panelstate>162450002</msdyn_panelstate>
+  <msdyn_sessiontype>0</msdyn_sessiontype>
+  <msdyn_title default="{callerName}">
+    <label description="{callerName}" languagecode="1033" />
+  </msdyn_title>
+  <msdyn_type>0</msdyn_type>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</msdyn_sessiontemplate>

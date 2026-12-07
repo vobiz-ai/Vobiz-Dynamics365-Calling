@@ -1,0 +1,11 @@
+<msdyn_templateparameter msdyn_uniquename="vobiz_record_tab_selectedStageId">
+  <iscustomizable>1</iscustomizable>
+  <msdyn_applicationtabtemplateid>
+    <msdyn_uniquename>vobiz_record_tab</msdyn_uniquename>
+  </msdyn_applicationtabtemplateid>
+  <msdyn_name default="selectedStageId">
+    <label description="selectedStageId" languagecode="1033" />
+  </msdyn_name>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</msdyn_templateparameter>
