@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PvsPackageData>
+  <ProviderName>Vobiz</ProviderName>
+  <PackageFile>package.zip</PackageFile>
+  <SolutionAnchorName>VobizCallingforDynamics365_0_2_13_0_managed.zip</SolutionAnchorName>
+  <StartDate>12/08/2026</StartDate>
+  <EndDate>01/01/2036</EndDate>
+  <SupportedCountries>IN,US,GB,CA,AU,SG,AE</SupportedCountries>
+  <LearnMoreLink>https://www.vobiz.ai/</LearnMoreLink>
+  <Locales>
+    <PackageLocale Code="1033" IsDefault="true">
+      <Logo>vobiz32x32.png</Logo>
+      <Terms>
+        <PackageTerm File="TermsOfUse.html" />
+      </Terms>
+    </PackageLocale>
+  </Locales>
+</PvsPackageData>
