@@ -91,6 +91,84 @@ from the framing page's origin (or `?base=https://<org>.crm8.dynamics.com`) and 
 because that origin decides which host the page loads a script from. Agents need a licence, a role that
 can read `msdyn_ciprovider`, and the right to create Phone Call activities.
 
+## Install guide (admin)
+
+**Before you start.** The customer needs Dynamics 365 with the **Copilot Service workspace** app (CIF 2.0) and its
+current Microsoft solutions — the package depends on `msdyn_ContactCenterClientSolution`, `msdyn_CIFrameworkPatch`,
+`msdyn_InboxSolution` and `msdyn_ProductivityPaneComponent`, which that app brings with it; per agent, a Customer
+Service Enterprise licence and the Customer Service Representative role (Microsoft's prerequisites for a third-party
+voice provider in that app); and a Vobiz account with at least one Vobiz number, plus, per agent, either the account's
+Auth ID and Auth Token (Vobiz Console → API credentials) or SIP credentials. The customer hosts nothing: the panel runs
+at `https://integrations.vobiz.ai/dynamics/`.
+
+1. **Get the package** — `VobizCallingforDynamics365_<version>_managed.zip` from Vobiz (or, once listed, AppSource →
+   *Get it now*, which installs the same solution through Microsoft's installer).
+2. **Import** — https://make.powerapps.com → pick the environment (top right) → **Solutions** → **Import solution** →
+   **Browse** → the zip → **Next** → **Import**. It takes 1–2 minutes. The **Managed** list then shows *Vobiz Calling for
+   Dynamics 365*, publisher *Vobiz*, 27 objects: the channel provider, the notification template and its *Number* field,
+   three session templates, three application tab templates with their parameters, and the experience profile
+   *Vobiz agents*.
+3. **Add the agents** — in Dynamics open **Copilot Service admin center** → **Workspaces** → **Experience profiles →
+   Manage** → **Vobiz agents** → **Users → Add users** → tick the agents → **Add**. The *Channel providers* box already
+   reads *Third party voice channel providers: Vobiz workspace*; that link ships in the package.
+4. **Every agent signs out of Dynamics and signs in again** — after the install, after an upgrade, and after being added
+   to the profile. A page refresh is not enough. They then open **Copilot Service workspace**; if the Vobiz panel is not on
+   the Home page, one refresh brings it.
+5. **Inbound calls, once per number** — an agent signs in to the panel with the Vobiz account (not SIP direct), picks the
+   caller ID and clicks **Enable inbound calls**. That points the number at the integration's inbound application
+   *VobizDynamics365_in* in Vobiz. A number another Vobiz application uses (an IVR, say) is never moved by the panel: it
+   names that application, and an admin moves the number in the Vobiz Console (Phone Numbers → the number →
+   Application).
+6. **Known cosmetic issue** — on the profile page the *Productivity pane* box may show *response.entities not as
+   expected*. It is a Microsoft display error; calling is unaffected.
+
+**Upgrade:** import the newer managed zip the same way (same unique name; keep the default *Upgrade*), then step 4
+again. **Uninstall:** Solutions → **Managed** → *Vobiz Calling for Dynamics 365* → ⋮ → **Delete**. That removes the 27
+configuration records only; contacts, cases, Phone Call activities and recordings are untouched.
+
+## Agent guide
+
+1. **Open Copilot Service workspace.** The Vobiz panel is docked at the side of the Home page. Not there? Refresh the
+   page once. Still not there? Sign out of Dynamics and sign in again, or ask your admin to add you to the *Vobiz
+   agents* profile.
+2. **Sign in to Vobiz** in the panel: the *Vobiz account* tab takes the Auth ID and Auth Token (Vobiz Console → API
+   credentials); *SIP direct* takes SIP credentials. The token is sent once to sign you in and is never kept in the
+   browser; the sign-in lasts until you sign out, refresh or close the tab.
+3. **Choose a caller ID** — the Vobiz number your calls go out from.
+4. **Place a call** — type a number with its country code (or a local number for the account's default country) and
+   click **Call**, or click any phone number on a contact, account or lead. Tick **Record this call** before dialling to
+   record it (recorded calls are billed; play them back in the Vobiz Console).
+5. **Incoming calls** — a card appears at the top right with the caller's name (when a contact matches) and number and
+   a 40-second countdown. **Accept** answers and opens a tab on the caller's record, or a search tab for an unknown
+   caller. **Decline** rejects the call. If nobody accepts before the countdown ends, the caller can leave a voicemail
+   and the call is logged as missed.
+6. **Tabs** — a repeat caller's open tab gets a mark instead of a second tab. Work from Home or from the call tabs:
+   while a record you opened yourself, or a Search tab, has focus, Dynamics hides the panel (a platform rule), so the
+   call controls live in the panel's own tab.
+7. **Refresh means sign-out** — refreshing the browser closes the call tabs and signs you out of the panel; sign in
+   again.
+8. **Logging** — every call, answered, declined or missed, is logged to Dynamics as a Phone Call activity under your
+   name.
+9. **End of shift** — click **Sign out** in the panel, so incoming calls stop ringing a closed browser.
+
+## Building the package
+
+- `solution/` is the unmanaged export of the Dataverse solution: the source of truth for the 27 records, diffable. To
+  change a record, import the unmanaged zip into a dev org, edit, export managed and unmanaged, and replace
+  `solution/` and `package/solutions/<zip>`.
+- `package/` is the Package Deployer project (`pac package init`; .NET Framework 4.7.2 through
+  `Microsoft.PowerApps.MSBuild.PDPackage`). It needs the .NET SDK (10) and, for `pac package deploy`, the MSI build of
+  the Power Platform CLI (the `dotnet tool` build has no `deploy`).
+  - `cd package && dotnet publish` → `bin/Debug/VobizCallingForDynamics365.<version>.pdpkg.zip`.
+  - Test deploy: `pac auth create --environment https://<org>.crm8.dynamics.com` (browser sign-in), then
+    `pac package deploy --package bin/Debug/<file>.pdpkg.zip --logFile deploy.log`.
+  - AppSource upload: `powershell -NoProfile -File Build-AppSource.ps1` → `bin/Vobiz_VobizCallingForDynamics365.zip`,
+    a flat zip of `package.zip` (the pdpkg renamed), `[Content_Types].xml`, `Input.xml`, the 32×32 icon and
+    `TermsOfUse.html`, as Microsoft's "Create an AppSource package" page specifies.
+  - New version: bump the solution version in make.powerapps.com, export both zips, replace `solution/` and
+    `package/solutions/`, and update `<PdSolution>` and `<Version>` in `package/VobizCallingForDynamics365.csproj` and
+    `SolutionAnchorName` in `package/appsource/Input.xml`.
+
 ## Security headers
 
 - `Content-Security-Policy: frame-ancestors 'self' https://*.dynamics.com` so only Dynamics pages can
